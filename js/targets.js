@@ -27,7 +27,10 @@ VR.targets = (() => {
     add(VR.orb.wire, VR.orb.pink, t.size, { v:new THREE.Vector3(), grow:1.1, life:.32, full:.32 });
     for (let j = 0; j < 12; j++) add(VR.orb.chip, VR.orb.CHIPS[j % 3], t.size * rnd(.6, 1.5), { v:new THREE.Vector3(rnd(-5,5), rnd(-2,6), rnd(-5,5)) });
   }
-  function clear() { while (list.length) remove(list[0]); }
+  function clear() {
+    while (list.length) remove(list[0]);
+    for (const s of sparks.splice(0)) { scene.remove(s.mesh); s.mesh.material.dispose(); }
+  }
   function update(dt, onExpire) {
     VR.orb.tick(dt);
     for (const t of list.slice()) {
