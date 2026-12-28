@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VECTOR RANGE - Aim Trainer</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" hidden>
+  <canvas id="xhair" width="200" height="200"></canvas>
+  <div id="scope" aria-hidden="true"><div class="scope-ring"></div><div class="scope-vline"></div><div class="scope-hline"></div><div class="scope-center"></div></div>
+  <div id="top"><div>SCORE<b id="hScore">0</b></div><div>TIME<b id="hTime">--</b></div><div>ACCURACY<b id="hAcc">100%</b></div><div>REACTION<b id="hReact">-</b></div></div>
+  <div id="mode"></div><div id="hint"></div>
+  <div id="ammo"><span id="wName"></span><b id="hAmmo"></b></div>
+  <div id="hitmark">✕</div>
+  <div id="board" hidden></div>
+</div>
+<div id="menu"><div class="bg"></div><div class="panel"><h1>VECTOR<span>RANGE</span></h1><nav id="nav"></nav><section id="page"></section></div></div>
+<script src="lib/three.min.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/arena.js"></script>
+<script src="js/player.js"></script>
+<script src="js/gunkit.js"></script>
+<script src="js/gunmodels.js"></script>
+<script src="js/weapons.js"></script>
+<script src="js/targets.js"></script>
+<script src="js/modes.js"></script>
+<script src="js/crosshair.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
