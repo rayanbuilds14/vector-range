@@ -193,9 +193,11 @@ VR.game = (() => {
     if (e.button === 2) { if (W.def.melee) W.attack(true); else aim = true; }
   });
   addEventListener('wheel', e => {
-    if (!G.playing || G.paused || !document.pointerLockElement || wheelT > 0 || !e.deltaY) return;
+    if (!G.playing || G.paused || !document.pointerLockElement) return;
+    e.preventDefault();   // Ctrl is crouch, and Ctrl + wheel would zoom the page
+    if (wheelT > 0 || !e.deltaY) return;
     wheelT = .15; W.cycle(Math.sign(e.deltaY));
-  }, { passive:true });
+  }, { passive:false });
   addEventListener('mouseup', e => { if (e.button === 0) mouse = false; if (e.button === 2) aim = false; });
   addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) pause(); });
