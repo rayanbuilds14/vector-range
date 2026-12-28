@@ -60,7 +60,8 @@ VR.weapons = (() => {
     if (w.ammo <= 0) { VR.audio.fx('empty'); reload(); return false; }
     // Keep the magazine topped up for uninterrupted practice.
     w.ammo = w.def.mag;
-    w.cool = w.def.rate; w.recoil = 1; VR.audio.shot(w.id); return true;
+    w.cool += w.def.rate; w.recoil = 1;   // cool is just below 0 here; keeping that part makes the rate exact
+    VR.audio.shot(w.id); return true;
   }
   // knife: quick alternating slashes, or a slower stab
   let flip = false;
@@ -91,7 +92,7 @@ VR.weapons = (() => {
   const ease = x => x * x * (3 - 2 * x), clamp = x => Math.max(0, Math.min(1, x));
   let swayX = 0, swayY = 0, lastYaw = 0, lastPitch = 0;
   function update(dt, aiming, moving, t) {
-    w.cool -= dt; w.recoil = Math.max(0, w.recoil - dt * 8); w.draw = Math.max(0, w.draw - dt * 3);
+    w.cool = Math.max(-dt, w.cool - dt); w.recoil = Math.max(0, w.recoil - dt * 8); w.draw = Math.max(0, w.draw - dt * 3);
     if (w.reloadT > 0 && (w.reloadT -= dt) <= 0) w.ammo = w.def.mag;
     w.ads += ((aiming && w.reloadT <= 0 && !w.def.melee ? 1 : 0) - w.ads) * Math.min(1, dt * 14);
     const d = w.parts, a = w.ads, hip = 1 - a, kick = w.recoil * w.recoil;
