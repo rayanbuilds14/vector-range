@@ -8,7 +8,7 @@ VR.player = (() => {
   const EPS = 1e-6;
   function overlaps(b, h) {
     const c = b.mesh.position, e = b.half;
-    return Math.abs(pos.x - c.x) < e.x + R - EPS && Math.abs(pos.z - c.z) < e.z + R - EPS && pos.y < c.y + e.y - .001 && pos.y + h > c.y - e.y;
+    return Math.abs(pos.x - c.x) < e.x + R - EPS && Math.abs(pos.z - c.z) < e.z + R - EPS && pos.y < c.y + e.y - EPS && pos.y + h > c.y - e.y;
   }
   function moveAxis(axis, amt, h) {
     pos[axis] += amt;
