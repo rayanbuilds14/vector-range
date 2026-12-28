@@ -111,6 +111,7 @@ VR.game = (() => {
     M.stats.fireTime += dt;
     if (cast(0).target) { M.stats.onTime += dt; M.stats.score += dt * 100; }
   }
+  const label = a => VR.cfg.keys[a].replace(/Digit|Key/, '');
   function hud() {
     const st = M.stats, r = M.avg(st.reacts), tracking = M.active === 'tracking';
     $('hScore').textContent = Math.round(st.score);
@@ -122,9 +123,9 @@ VR.game = (() => {
     $('hAmmo').textContent = W.def.melee ? '' : W.reloadT > 0 ? 'RELOADING' : W.ammo + ' / ' + W.def.mag;
     $('hitmark').style.opacity = markT > 0 ? 1 : 0;
     const loadout = W.slot + VR.cfg.gun + VR.cfg.keys.primary + VR.cfg.keys.sidearm + VR.cfg.keys.knife;
-    if (loadout !== G.loadout) { G.loadout = loadout; $('slots').innerHTML = W.SLOTS.map(s => `<div class="${s === W.slot ? 'on' : ''}"><b>${VR.cfg.keys[s].replace(/Digit|Key/, '')}</b>${W.LIST[W.idIn(s)].name}</div>`).join(''); }
+    if (loadout !== G.loadout) { G.loadout = loadout; $('slots').innerHTML = W.SLOTS.map(s => `<div class="${s === W.slot ? 'on' : ''}"><b>${label(s)}</b>${W.LIST[W.idIn(s)].name}</div>`).join(''); }
     const pad = !M.active && VR.arena.pads.find(p => Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < 1.6);
-    $('hint').textContent = !document.pointerLockElement ? 'Click to capture the mouse' : pad ? `Press ${VR.cfg.keys.use.replace('Key','')} to start ${M.LIST[pad.id].name}` : 'Esc pause · Tab scoreboard';
+    $('hint').textContent = !document.pointerLockElement ? 'Click to capture the mouse' : pad ? `Press ${label('use')} to start ${M.LIST[pad.id].name}` : `Esc pause · ${label('score')} scoreboard`;
     G.pad = pad;
     const px = spreadNow() * innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360);
     VR.crosshair.draw($('xhair'), Math.min(60, px));
