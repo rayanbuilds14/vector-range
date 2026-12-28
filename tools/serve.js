@@ -6,7 +6,7 @@ const types = { '.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'te
 
 http.createServer((req, res) => {
   let file;
-  try { file = path.join(root, decodeURIComponent(req.url.split('?')[0])); }
+  try { file = path.join(root, decodeURIComponent(req.url.split('?')[0])); if (file.includes('\0')) throw 0; }
   catch (e) { res.writeHead(400); return res.end('Bad request'); }
   if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403); return res.end('Forbidden'); }
   if (file.endsWith(path.sep) || file === root) file = path.join(file, 'index.html');
