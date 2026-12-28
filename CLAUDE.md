@@ -21,7 +21,10 @@
 - `js/orb.js`: look of the targets (shaders for the glitch orb, spikes, X and break effect). Only the body sphere is hit-tested.
 - `js/targets.js`: target spawning and movement. `js/modes.js`: training modes (`LIST`) and scoring.
 - `js/storage.js`: `VR.defaults` and saving to localStorage under `vectorRange`. New settings need a default here.
-- `js/ui.js`, `js/crosshair.js`, `js/audio.js`: menus, crosshair, synthesised sound. In `audio.js`, add an effect to `SOUNDS` and play it with `VR.audio.fx(name)`; gunshots are keyed by weapon id.
+- `js/ui.js`: all menus. Each screen is a function in `PAGES` (home, modes, weapons, crosshair, stats, settings, pause, results) opened with `VR.ui.show(name)`; `show('play')` gives pause during a session and home otherwise. Settings tabs are in `TABS`. Menu art and the "trains" text per mode are in `EXTRA`; a new mode works without an entry. `VR.cfg.mode` is the last picked mode (`'range'` = free range), `VR.cfg.best` the best score per mode id.
+- `css/style.css`: the HUD uses px, the menus use rem so they scale with the window. Avoid `backdrop-filter`: it is slow over the 3D view.
+- `img/*.png`: weapon pictures for the menus, named by weapon id. After changing a gun model, open `/tools/weapon-images.html` on the local server and save them again.
+- `js/crosshair.js`, `js/audio.js`: crosshair, synthesised sound. In `audio.js`, add an effect to `SOUNDS` and play it with `VR.audio.fx(name)`; gunshots are keyed by weapon id.
 
 ## Gotchas
 - three r149 treats raw hex colours as linear light, so they look washed out. In gun materials, go through `lin()` in `gunkit.js`.

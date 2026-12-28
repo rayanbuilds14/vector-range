@@ -17,7 +17,15 @@
   <div id="hitmark">✕</div>
   <div id="board" hidden></div>
 </div>
-<div id="menu"><div class="bg"></div><div class="panel"><h1>VECTOR<span>RANGE</span></h1><nav id="nav"></nav><section id="page"></section></div></div>
+<div id="menu">
+  <div class="bg"></div>
+  <header id="bar">
+    <h1>VECTOR<span>RANGE</span></h1>
+    <nav id="nav" aria-label="Main menu"></nav>
+    <div id="live"></div>
+  </header>
+  <main id="page" tabindex="-1"></main>
+</div>
 <script src="lib/three.min.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/audio.js"></script>
