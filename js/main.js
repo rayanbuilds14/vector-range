@@ -139,7 +139,7 @@ VR.game = (() => {
       t += dt; VR.arena.update(t);
       if (G.playing) {
         P.update(dt); footsteps(dt);
-        if (mouse && (W.def.auto || trigger)) shoot();
+        if (trigger || (mouse && W.def.auto)) shoot();
         trigger = false; bloom = Math.max(0, bloom - dt * 7); markT -= dt;
         VR.recoil.update(dt, W.id, W.def.rate); wheelT -= dt;
         M.update(dt); if (M.active === 'tracking') trackScore(dt);
