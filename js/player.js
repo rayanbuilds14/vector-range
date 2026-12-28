@@ -1,7 +1,7 @@
 // First-person movement with acceleration, gravity and box collision.
 VR.player = (() => {
   const pos = new THREE.Vector3(0, 0, 6), vel = new THREE.Vector3();
-  const s = { pos, vel, yaw:0, pitch:0, height:1.7, onGround:true, down:{}, sprint:false, crouch:false, ride:null };
+  const s = { pos, vel, yaw:0, pitch:0, height:1.7, onGround:true, down:{}, sprint:false, crouch:false, low:false, ride:null };
   const R = .4;
   function reset() { pos.set(0, 0, 6); vel.set(0,0,0); s.yaw = 0; s.pitch = 0; s.ride = null; }
   // touching is not overlapping: without the small margin, rounding errors push the player along the whole wall
@@ -34,7 +34,8 @@ VR.player = (() => {
     if (c.crouchMode === 'hold') s.crouch = !!k.crouch;
     let h = s.crouch ? 1.1 : 1.7;
     // stay crouched if there is no headroom
-    if (!s.crouch && s.height < 1.6 && VR.arena.solids.some(b => overlaps(b, 1.7))) h = 1.1;
+    if (!s.crouch && s.low && VR.arena.solids.some(b => overlaps(b, 1.7))) h = 1.1;
+    s.low = h < 1.6;
     s.height += (h - s.height) * (1 - Math.exp(-14 * dt));
     const f = (k.forward ? 1 : 0) - (k.back ? 1 : 0), r = (k.right ? 1 : 0) - (k.left ? 1 : 0);
     const speed = (h < 1.6 ? 2.8 : s.sprint && f > 0 ? 8.5 : 5.2) * (VR.weapons.def.run || 1), len = Math.hypot(f, r) || 1;
