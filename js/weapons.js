@@ -9,6 +9,7 @@ VR.weapons = (() => {
     heavy: { name:'Atlas', type:'Heavy', mag:100, rate:.085, reload:4.2, auto:true, pellets:1, spread:.022, kick:.008, tone:170, boom:.11, ads:1.2, len:.7, color:0xffcc4d },
     knife: { name:'Edge', type:'Knife', slot:'knife', run:1.15, melee:true, mag:1, rate:.42, heavy:.95, reach:2.4, reload:0, auto:true, pellets:1, spread:0, kick:0, tone:200, boom:.1, ads:1, len:.3, color:0x36e0ff }
   };
+  if (!Object.keys(LIST).includes(VR.cfg.gun)) VR.cfg.gun = 'rifle';   // unknown gun in the saved settings
   const w = { LIST, def:LIST.rifle, ammo:30, cool:0, reloadT:0, recoil:0, ads:0, model:null, group:new THREE.Group(), id:'rifle', slot:'primary', prev:'sidearm', swing:null, strike:null };
   const SLOTS = ['primary','sidearm','knife'], idIn = slot => slot === 'primary' ? VR.cfg.gun : slot === 'sidearm' ? 'pistol' : 'knife';
   const built = {};
