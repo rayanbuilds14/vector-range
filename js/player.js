@@ -49,7 +49,7 @@ VR.player = (() => {
     vel.y -= 18 * dt;
     if (s.onGround && s.ride) { const p = VR.arena.platforms.find(p => p.mesh === s.ride); if (p) pos.x += p.dx; }
     moveAxis('x', vel.x * dt, h); moveAxis('z', vel.z * dt, h);
-    s.onGround = false; s.ride = null; moveAxis('y', vel.y * dt, h);
+    s.onGround = false; s.ride = null; moveAxis('y', (vel.y + 9 * dt) * dt, h);   // average speed of this frame
   }
   return Object.assign(s, { update, reset, press });
 })();
