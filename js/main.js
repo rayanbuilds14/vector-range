@@ -167,7 +167,7 @@ VR.game = (() => {
   const action = code => code === 'KeyC' && !Object.values(VR.cfg.keys).includes('KeyC') ? 'crouch' : Object.keys(VR.cfg.keys).find(a => VR.cfg.keys[a] === code);
   addEventListener('keydown', e => {
     if (!G.playing) return;
-    if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) { if (G.paused) resume(); else { document.exitPointerLock(); pause(); } } return; }
+    if (e.code === 'Escape' || (e.code === 'KeyP' && !action('KeyP'))) { if (!e.repeat) { if (G.paused) resume(); else { document.exitPointerLock(); pause(); } } return; }
     if (G.paused) return;
     e.preventDefault();
     const a = action(e.code); if (!a) return;
