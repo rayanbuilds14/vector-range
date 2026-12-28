@@ -4,9 +4,11 @@ VR.player = (() => {
   const s = { pos, vel, yaw:0, pitch:0, height:1.7, onGround:true, down:{}, sprint:false, crouch:false, ride:null };
   const R = .4;
   function reset() { pos.set(0, 0, 6); vel.set(0,0,0); s.yaw = 0; s.pitch = 0; s.ride = null; }
+  // touching is not overlapping: without the small margin, rounding errors push the player along the whole wall
+  const EPS = 1e-6;
   function overlaps(b, h) {
     const c = b.mesh.position, e = b.half;
-    return Math.abs(pos.x - c.x) < e.x + R && Math.abs(pos.z - c.z) < e.z + R && pos.y < c.y + e.y - .001 && pos.y + h > c.y - e.y;
+    return Math.abs(pos.x - c.x) < e.x + R - EPS && Math.abs(pos.z - c.z) < e.z + R - EPS && pos.y < c.y + e.y - .001 && pos.y + h > c.y - e.y;
   }
   function moveAxis(axis, amt, h) {
     pos[axis] += amt;
