@@ -25,7 +25,7 @@ VR.game = (() => {
     const r = canvas.requestPointerLock();
     if (r && r.catch) r.catch(() => {});
   }
-  function release() { P.down = {}; mouse = aim = trigger = false; }
+  function release() { P.down = {}; mouse = aim = trigger = false; $('board').hidden = true; }
   function play(id) {
     VR.audio.init(); P.reset(); W.preload(); W.equip(VR.cfg.gun); W.prev = 'sidearm'; VR.recoil.reset(); P.sprint = P.crouch = false; release();
     M.start(id); G.playing = true; G.paused = false; VR.ui.menu(false); lock();
