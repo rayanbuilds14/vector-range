@@ -44,7 +44,7 @@ VR.surfaces = (() => {
   function texture(data, srgb) {
     const c = document.createElement('canvas'); c.width = c.height = S;
     const g = c.getContext('2d'), img = g.createImageData(S, S); img.data.set(data); g.putImageData(img, 0, 0);
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
     if (srgb) t.encoding = THREE.sRGBEncoding;
     return t;
   }
@@ -68,6 +68,67 @@ VR.surfaces = (() => {
     mat.userData.metres = metres;
     return mat;
   }
+  // ---- shader layers added on top of the standard material ----
+  let detailMap, wearMap;
+  const include = (s, name, code) => s.replace('#include <' + name + '>', code);
+  // Fine grain close up, from its own small-scale normal map.
+  const normalWithGrain = () => THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale; mapN.xy += (texture2D(detailN, vUv * grainScale).xy * 2. - 1.) * grainPower;');
+  // Hall walls, floor and roof: large stains, polished and dull patches from the aoMap (r shadow, g stain, b gloss).
+  function weather(shader) {
+    shader.uniforms.detailN = { value:detailMap }; shader.uniforms.grainScale = { value:9 }; shader.uniforms.grainPower = { value:.16 };
+    let f = 'uniform sampler2D detailN; uniform float grainScale, grainPower;\nvec3 big;\n' + shader.fragmentShader;
+    f = include(f, 'map_fragment', `#include <map_fragment>
+      big = texture2D(aoMap, vUv2).rgb;
+      diffuseColor.rgb *= mix(vec3(1.), vec3(.46, .42, .37), big.g * .75) * (.86 + big.b * .28);`);
+    f = include(f, 'roughnessmap_fragment', `#include <roughnessmap_fragment>
+      roughnessFactor = clamp(roughnessFactor + (.5 - big.b) * .34 + big.g * .16, .08, 1.);`);
+    f = include(f, 'metalnessmap_fragment', `#include <metalnessmap_fragment>
+      metalnessFactor *= 1. - big.g * .45;`);
+    shader.fragmentShader = include(f, 'normal_fragment_maps', normalWithGrain());
+  }
+  // Layered finish: bare metal, then primer, then paint, then dirt. wearMap: r = how well the paint holds, g = dirt.
+  // o.worn = how much paint is gone (0 none, .5 most, 2 all of it).
+  function layered(mat, o) {
+    o = Object.assign({ worn:.2, bare:0xa9afb8, primer:0x5b3a2c, dirt:.45, scale:1, grain:7, power:.14, polish:.36 }, o);
+    const lin = c => new THREE.Color(c).convertSRGBToLinear(), u = { wearMap:{ value:wearMap }, detailN:{ value:detailMap }, worn:{ value:o.worn }, dirtK:{ value:o.dirt }, polish:{ value:o.polish }, bare:{ value:lin(o.bare) }, primer:{ value:lin(o.primer) }, wearScale:{ value:o.scale }, grainScale:{ value:o.grain }, grainPower:{ value:o.power } };
+    mat.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, u);
+      let f = 'uniform sampler2D wearMap, detailN; uniform float worn, dirtK, polish, wearScale, grainScale, grainPower; uniform vec3 bare, primer;\nfloat coat, under, soil;\n' + shader.fragmentShader;
+      f = include(f, 'map_fragment', `#include <map_fragment>
+        vec3 lay = texture2D(wearMap, vUv * wearScale).rgb;
+        coat = smoothstep(worn, worn + .025, lay.r); under = smoothstep(worn - .05, worn - .03, lay.r); soil = lay.g * dirtK;
+        diffuseColor.rgb = mix(mix(bare * (.8 + lay.b * .4), primer, under), diffuseColor.rgb * (.9 + lay.b * .2), coat) * (1. - soil * .6);`);
+      f = include(f, 'roughnessmap_fragment', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(mix(mix(polish + (lay.b - .5) * .3, .8, under), roughnessFactor + (lay.b - .5) * .16, coat) + soil * .3, .06, 1.);`);
+      f = include(f, 'metalnessmap_fragment', `#include <metalnessmap_fragment>
+        metalnessFactor = mix(1. - under, metalnessFactor, coat) * (1. - soil * .5);`);
+      shader.fragmentShader = include(f, 'normal_fragment_maps', normalWithGrain());
+    };
+    return mat;
+  }
+  function makeLayers(scratch) {
+    const n = S * S, a = makeNoise(7, 7, 7), b = makeNoise(4, 4, 5), c = makeNoise(24, 24, 4), wear = new Uint8ClampedArray(n * 4), bump = new Uint8ClampedArray(n * 4), m = S - 1;
+    for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i++) {
+      const j = i * 4, q = (y + (S >> 2) & m) * S + (x + (S >> 1) & m);
+      wear[j] = clamp(.12 + a[i] * .95 - scratch[q] * .42) * 255; wear[j+1] = smooth(.45, .95, b[i]) * (.4 + c[i] * .8) * 255; wear[j+2] = c[q] * 255;
+      const dx = c[y * S + (x - 1 & m)] - c[y * S + (x + 1 & m)] + (scratch[y * S + (x + 1 & m)] - scratch[y * S + (x - 1 & m)]) * .5, dy = c[(y + 1 & m) * S + x] - c[(y - 1 & m) * S + x];
+      bump[j] = (dx * 3 + .5) * 255; bump[j+1] = (dy * 3 + .5) * 255; bump[j+2] = 255; wear[j+3] = bump[j+3] = 255;
+    }
+    wearMap = texture(wear); detailMap = texture(bump);
+  }
+  // even coat of paint with slight orange peel and rain-like dust marks; the colour comes from the material
+  function paintMaps() {
+    return build(2, (u, v, i, p) => {
+      const n = noise[i], q = (i * 7) % (S * S);
+      p.h = (n - .5) * .5 + (noise[q] - .5) * .02; tint(p, .9 + (n - .5) * .16, 1, 1, 1);
+      p.rough = clamp(.5 + (n - .5) * .24); p.metal = 0;
+    });
+  }
+  function stripes() {
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 512; g.fillStyle = '#e0a91c'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#1b1c20';
+    for (let i = -8; i < 16; i += 2) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64 + 64, 0); g.lineTo(i * 64 + 576, 512); g.lineTo(i * 64 + 512, 512); g.fill(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return t;
+  }
   const tint = (p, v, r, g, b) => { p.r = v * r; p.g = v * g; p.b = v * b; };
 
   // 4 m tile: tall bolted steel panels, 2 m x 4 m, with vertical brushing.
@@ -83,10 +144,13 @@ VR.surfaces = (() => {
       const dBolt = Math.min(Math.hypot(off(px, 2), ey - .09), Math.hypot(off(py, 4), ex - .09));
       const bolt = 1 - smooth(.019, .025, dBolt), ring = (1 - smooth(.028, .05, dBolt)) * (1 - bolt);
       const grime = clamp(smooth(.16, 0, edge) * (.3 + n * .9) * .75 + ring * .6 + smooth(.55, 1, n) * .14);
+      // rust runs down from the top bolts and out of the seams
+      const run = Math.max((1 - smooth(.012, .045, off(px, 2))) * smooth(1.5, .1, py) * (py > .09 ? 1 : 0), smooth(.05, .012, ex) * .8), rust = clamp(run * smooth(.42, .8, n + (br - .5) * .3) * .9 + ring * smooth(.5, .7, n) * .7);
       p.h = -6 * seam + bolt * 5 + (n - .5) * 1.4 + (br - .5) * .16 - sc * .25;
       tint(p, (.66 + tone[col] * .11 + (br - .5) * .1 + sc * .12 + bolt * .06) * (1 - grime * .42) * (1 - seam * .75), .97, 1, 1.04);
-      p.rough = clamp(.36 + (n - .5) * .2 + (br - .5) * .16 + tone[col] * .1 + grime * .32 + seam * .3 - sc * .08, .16, .95);
-      p.metal = clamp(1 - grime * .4 - seam * .5);
+      p.r += (.36 - p.r) * rust; p.g += (.2 - p.g) * rust; p.b += (.12 - p.b) * rust;
+      p.rough = clamp(rust * .4 + .36 + (n - .5) * .2 + (br - .5) * .16 + tone[col] * .1 + grime * .32 + seam * .3 - sc * .08, .16, .95);
+      p.metal = clamp(1 - grime * .4 - seam * .5 - rust * .85);
     });
   }
   // 2 m tile: tread plate with raised, worn-bright lugs and one welded joint per tile.
@@ -98,7 +162,7 @@ VR.surfaces = (() => {
       const lug = 1 - smooth(.62, 1, Math.hypot(a / .5, b / .15));
       const ex = Math.min(u, 1 - u) * 2, ey = Math.min(v, 1 - v) * 2, edge = Math.min(ex, ey);
       const seam = 1 - smooth(.004, .011, edge), n = noise[i], n2 = noise[(i * 1 + (S >> 1) * S + (S >> 2)) % (S * S)], sc = scratch[i];
-      const dirt = clamp((1 - lug) * smooth(.5, .95, n) * .5 + smooth(.09, 0, edge) * .4);
+      const dirt = clamp((1 - lug) * (.12 + n2 * .16) + smooth(.09, 0, edge) * .4);
       p.h = lug * 1.7 - seam * 3 + (n2 - .5) * .7 - sc * .15;
       tint(p, (.5 + lug * .16 + (n2 - .5) * .13 + sc * .13) * (1 - dirt * .45) * (1 - seam * .7), 1, 1, 1.02);
       p.rough = clamp(.42 - lug * .12 + (n2 - .5) * .24 + dirt * .34 + seam * .3 - sc * .06, .18, .95);
@@ -115,14 +179,14 @@ VR.surfaces = (() => {
       p.rough = clamp(.44 + (n - .5) * .22 + dirt * .25, .2, .95); p.metal = clamp(1 - dirt * .35);
     });
   }
-  // Large soft stains and darker corners over a whole surface. Hides the tile repeat and grounds the room.
+  // Covers a whole surface once: r = darker corners, g = stains, b = polished or dull patches. Hides the tile repeat.
   function occlusion(corner) {
-    const N = 256, c = document.createElement('canvas'); c.width = c.height = N;
+    const N = 512, c = document.createElement('canvas'); c.width = c.height = N;
     const g = c.getContext('2d'), img = g.createImageData(N, N), step = S / N;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const e = Math.min(x, N - 1 - x) / N, f = Math.min(y, N - 1 - y) / N;
-      const v = (1 - corner * Math.exp(-e * 22)) * (1 - corner * Math.exp(-f * 9)) * (.72 + noise[(y * step | 0) * S + (x * step | 0)] * .4), j = (y * N + x) * 4;
-      img.data[j] = img.data[j+1] = img.data[j+2] = clamp(v) * 255; img.data[j+3] = 255;
+      const v = (1 - corner * Math.exp(-e * 22)) * (1 - corner * Math.exp(-f * 9)) * .94, j = (y * N + x) * 4, q = (y * step | 0) * S + (x * step | 0), q2 = (q + (S >> 1) * S + (S >> 2)) % (S * S);
+      img.data[j] = clamp(v) * 255; img.data[j+1] = smooth(.52, .86, noise[q]) * 255; img.data[j+2] = noise[q2] * 255; img.data[j+3] = 255;
     }
     g.putImageData(img, 0, 0); return new THREE.CanvasTexture(c);
   }
@@ -148,10 +212,24 @@ VR.surfaces = (() => {
     noise = makeNoise(5, 5, 6);
     const brush = makeNoise(256, 4, 2), scratch = scratches(260, .22);
     mats = { wall:wall(brush, scratch), floor:floor(scratch), ceiling:ceiling(brush) };
-    mats.trim = new THREE.MeshStandardMaterial({ color:0x59616e, roughness:.38, metalness:.95 });
-    const env = reflections(renderer), power = { wall:1.45, floor:1.1, ceiling:.9, trim:1 };
-    for (const k in mats) { mats[k].envMap = env; mats[k].envMapIntensity = power[k]; }
+    makeLayers(scratch);
+    // finishes for the hall props. "Edge" versions have more paint knocked off and sit on the bevels.
+    const lin = c => new THREE.Color(c).convertSRGBToLinear(), base = paintMaps();
+    const paint = (color, worn, o = {}) => {
+      const m = base.clone(); m.color = lin(color); if (o.map) m.map = o.map; if (o.rough) m.roughness = o.rough; m.userData.metres = o.metres || 2; m.normalScale.set(.6, .6);
+      return layered(m, Object.assign({ worn }, o));
+    };
+    for (const [k, c] of [['violet', 0x5f5a8f], ['blue', 0x45597f], ['orange', 0xc2602f], ['green', 0x3a8569]]) { mats[k] = paint(c, .2); mats[k + 'Edge'] = paint(c, .5, { dirt:.2 }); }
+    Object.assign(mats, {
+      yellow:paint(0xe3ae2a, .26), red:paint(0xa8322a, .16), duct:paint(0xaab2bd, .12, { rough:.9 }), dark:paint(0x3c4452, .2, { bare:0x7e858f }),
+      hazard:paint(0xffffff, .3, { map:stripes(), metres:.8, scale:.4, grain:3 }), steel:paint(0xffffff, 2, { dirt:.5 }), tread:paint(0xffffff, 2, { bare:0x858c96, dirt:.8, polish:.42 }),
+      rubber:paint(0x24262c, 0, { rough:1.7, dirt:.7 }), black:paint(0x17191f, .05, { rough:1.3 }),
+      cyan:new THREE.MeshBasicMaterial({ color:lin(0x36e0ff) }), lamp:new THREE.MeshBasicMaterial({ color:0xeaf4ff, toneMapped:false })
+    });
+    const env = reflections(renderer), power = { wall:1.45, floor:1.1, ceiling:.9, dark:.8, rubber:.5, black:.6 };
+    for (const k in mats) if (mats[k].isMeshStandardMaterial) { mats[k].envMap = env; mats[k].envMapIntensity = power[k] || 1; }
     mats.wall.aoMap = occlusion(.6); mats.floor.aoMap = occlusion(.4); mats.ceiling.aoMap = occlusion(.45);
+    for (const k of ['wall', 'floor', 'ceiling']) mats[k].onBeforeCompile = weather;
     noise = null;
     return mats;
   }
@@ -161,5 +239,5 @@ VR.surfaces = (() => {
     const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
     for (let i = 0; i < uv.count; i++) { const f = faces[i >> 2]; uv.setXY(i, uv.getX(i) * f[0] / metres, uv.getY(i) * f[1] / metres); }
   }
-  return { materials, fit };
+  return { materials, fit, layered };
 })();

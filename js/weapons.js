@@ -25,7 +25,7 @@ VR.weapons = (() => {
   }
   function make(id) {
     if (built[id]) return built[id];
-    const d = VR.gunmodels.create(id, LIST[id].color);
+    const d = VR.gunmodels.create(id);
     if (!LIST[id].melee) {
       d.flash = makeFlash(); d.flash.position.set(0, d.muzzle[1], -d.muzzle[0] - .02); d.root.add(d.flash);
       d.light = new THREE.PointLight(0xffb050, 0, 1.2); d.light.position.copy(d.flash.position); d.root.add(d.light);
@@ -36,7 +36,7 @@ VR.weapons = (() => {
   const preload = () => SLOTS.forEach(s => make(idIn(s)));
   function select(slot) {
     if (!SLOTS.includes(slot) || slot === w.slot) return;
-    const from = w.slot; equip(idIn(slot)); w.prev = from; VR.audio.fx('draw');
+    const from = w.slot; equip(idIn(slot)); w.prev = from; VR.audio.fx(slot === 'knife' ? 'drawKnife' : 'draw');
   }
   const cycle = dir => select(SLOTS[(SLOTS.indexOf(w.slot) + dir + SLOTS.length) % SLOTS.length]);
   const swap = () => select(w.prev);
@@ -47,7 +47,7 @@ VR.weapons = (() => {
     w.def = LIST[id]; w.ammo = w.def.mag; w.cool = 0; w.reloadT = 0; w.recoil = 0;
     if (w.model) w.group.remove(w.model);
     w.parts = make(id); w.model = w.parts.root; w.flash = w.parts.flash; w.group.add(w.model);
-    w.draw = 1; w.spinV = 0;
+    w.draw = 1;
   }
   // Training-range infinite ammo: reload is intentionally disabled.
   function reload() {
@@ -60,14 +60,14 @@ VR.weapons = (() => {
     if (w.ammo <= 0) { VR.audio.fx('empty'); reload(); return false; }
     // Keep the magazine topped up for uninterrupted practice.
     w.ammo = w.def.mag;
-    w.cool = w.def.rate; w.recoil = 1; VR.audio.shot(w.def); return true;
+    w.cool = w.def.rate; w.recoil = 1; VR.audio.shot(w.id); return true;
   }
   // knife: quick alternating slashes, or a slower stab
   let flip = false;
   function attack(heavy) {
     if (!w.def.melee || w.cool > 0 || w.draw > .3) return;
     const dur = heavy ? w.def.heavy : w.def.rate; flip = !flip;
-    w.cool = dur; w.swing = { t:0, dur:heavy ? .7 : .4, kind:heavy ? 'stab' : flip ? 'left' : 'right', hitAt:heavy ? .27 : .12, done:false }; VR.audio.fx('swing');
+    w.cool = dur; w.swing = { t:0, dur:heavy ? .7 : .4, kind:heavy ? 'stab' : flip ? 'left' : 'right', hitAt:heavy ? .27 : .12, done:false }; VR.audio.fx(heavy ? 'stab' : 'swing');
   }
   // values for windup, strike and return: from 0 to -1, then 1, then back to 0
   const beat = (p, a, b) => p < a ? -ease(p / a) : p < b ? -1 + 2 * ease((p - a) / (b - a)) : 1 - ease((p - b) / (1 - b));
@@ -122,7 +122,6 @@ VR.weapons = (() => {
       const c = 1 - clamp(w.cool / w.def.rate);
       d.slide.position.z = w.cool > 0 ? Math.sin(Math.PI * clamp((c - .2) / .6)) * d.travel : 0;
     }
-    if (d.spin) { w.spinV = Math.max(w.spinV - dt * 30, w.recoil > .5 ? 28 : 0); d.spin.rotation.z += w.spinV * dt; }
     d.mag.position.y = -out * .22; d.mag.rotation.x = out * .35;
     d.leftHand.position.copy(d.leftHome);
     if (d.mag.children.length && !d.pump) { d.leftHand.position.y -= out * .2; d.leftHand.position.z += out * .08; }

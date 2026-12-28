@@ -2,8 +2,12 @@
 VR.arena = (() => {
   const solids = [], platforms = [], pads = [];
   let sun, hemi;
+  // plain collision box without a look of its own; js/props.js draws the detailed model there
+  function hull(scene, x, y, z, w, h, d) {
+    const m = box(scene, x, y, z, w, h, d, 0, { material:new THREE.MeshBasicMaterial({ visible:false }), shell:true }); m.receiveShadow = false; return m;
+  }
   function box(scene, x, y, z, w, h, d, color, opts = {}) {
-    const material = opts.material || new THREE.MeshStandardMaterial({ color, roughness:.7, metalness:.15, emissive: opts.glow ? color : 0 });
+    const material = opts.material || new THREE.MeshBasicMaterial({ color:new THREE.Color(color).convertSRGBToLinear(), toneMapped:false });
     const geo = new THREE.BoxGeometry(w, h, d);
     if (material.userData.metres) VR.surfaces.fit(geo, w, h, d, material.userData.metres);
     const m = new THREE.Mesh(geo, material);
@@ -25,12 +29,12 @@ VR.arena = (() => {
     box(scene, 0, 6, -52, 64, 12, 1, 0x2c3460, { material:mats.wall, shell:true }); box(scene, 0, 6, 32, 64, 12, 1, 0x2c3460, { material:mats.wall, shell:true });
     // A dark modular ceiling gives the range a finished indoor scale and catches shadows.
     box(scene, 0, 12.35, -10, 64, .7, 84, 0x171e31, { material:mats.ceiling, shell:true });
+    const at = { pillars:[], trusses:[], lamps:[-43, -27, -11, 5, 21], benches:[-9, -3, 3, 9], pads:[], platforms };
     for (let z = -46; z <= 24; z += 14) {
-      box(scene, 0, 11.9, z, 63, .22, .32, 0x303a52, { material:mats.trim });
+      hull(scene, 0, 11.44, z, 63, .94, .28); at.trusses.push(z);
     }
     // Recessed light panels with restrained emissive faces and local fill light.
-    for (const z of [-43, -27, -11, 5, 21]) {
-      box(scene, 0, 11.92, z, 8, .055, 1.15, 0xc9e6ff, { glow:true, ghost:true });
+    for (const z of at.lamps) {
       const light = new THREE.PointLight(0xb8d8ff, .55, 24, 2);
       light.position.set(0, 10.9, z); scene.add(light);
     }
@@ -38,31 +42,27 @@ VR.arena = (() => {
       const light = new THREE.PointLight(0xffd9bb, .28, 28, 2);
       light.position.set(x, 9.5, -18); scene.add(light);
     }
-    // Wall panel joints and structural ribs add scale without cluttering sightlines.
-    for (let z = -45; z <= 25; z += 14) {
-      box(scene, -31.43, 6, z, .12, 11.5, .16, 0x29334b, { material:mats.trim, ghost:true });
-      box(scene, 31.43, 6, z, .12, 11.5, .16, 0x29334b, { material:mats.trim, ghost:true });
-    }
     // neon trim, pillars, range markers
     for (const x of [-31.4, 31.4]) { box(scene, x, 4, -10, .15, .25, 82, x < 0 ? 0xff3d9a : 0x36e0ff, { glow:true, ghost:true });
-      for (let z = -44; z <= 24; z += 17) box(scene, x * .96, 6, z, 1.4, 12, 1.4, 0x6b4de6); }
+      for (let z = -44; z <= 24; z += 17) { hull(scene, x * .96, 6, z, 1.4, 12, 1.4); at.pillars.push([x * .96, z]); } }
     [[-10,0x36e0ff],[-22,0xffcc4d],[-36,0xff3d9a]].forEach(([z, c]) => box(scene, 0, .03, z, 40, .05, .25, c, { glow:true, ghost:true }));
     box(scene, 0, 9, -51.3, 30, .4, .2, 0x36e0ff, { glow:true, ghost:true });
     // firing line counter and cover
-    for (const x of [-9, -3, 3, 9]) box(scene, x, .55, 0, 3.5, 1.1, .7, 0x4a57a0);
-    for (const [x, z, c] of [[-20,-6,0xff7a3d],[20,-6,0x2fd39a],[-17,14,0x2fd39a],[18,13,0xff7a3d]]) box(scene, x, 1, z, 3, 2, 3, c);
+    for (const x of at.benches) hull(scene, x, .55, 0, 3.5, 1.1, .7);
+    at.crates = [[-20,-6,'orange',0,'VR-01'],[20,-6,'green',0,'VR-02'],[-17,14,'green',Math.PI,'VR-03'],[18,13,'orange',Math.PI,'VR-04']];
+    for (const [x, z] of at.crates) hull(scene, x, 1, z, 3, 2, 3);
     // stairs and balcony
-    for (let i = 0; i < 6; i++) box(scene, 27, (i+1)*.2, 20 - i*1.2, 5, (i+1)*.4, 1.2, 0x505ca8);
-    box(scene, 27, 2.25, 9.4, 8, .3, 9, 0x6b4de6);
+    for (let i = 0; i < 6; i++) hull(scene, 27, (i+1)*.2, 20 - i*1.2, 5, (i+1)*.4, 1.2);
+    hull(scene, 27, 2.25, 9.4, 8, .3, 9);
     // moving platforms
     for (const [x, y, z, range, speed] of [[-14,1.2,-20,6,.6],[14,3,-32,7,.45],[0,5,-44,12,.3]]) {
-      const m = box(scene, x, y, z, 5, .4, 3, 0xffcc4d);
+      const m = hull(scene, x, y, z, 5, .4, 3);
       platforms.push({ mesh:m, x, range, speed, dx:0 });
     }
     // mode pads (press E to start)
     ['flick','tracking','reaction','precision','multi'].forEach((id, i) => {
       const x = -12 + i * 6, c = [0x36e0ff,0x2fd39a,0xffcc4d,0xff3d9a,0x9b7bff][i];
-      box(scene, x, .06, 14, 2.4, .1, 2.4, c, { glow:true, ghost:true });
+      at.pads.push({ x, z:14, glow:new THREE.MeshBasicMaterial({ color:new THREE.Color(c).convertSRGBToLinear(), toneMapped:false }) });
       const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
       const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center';
       g.fillText(id.toUpperCase(), 128, 44);
@@ -70,6 +70,7 @@ VR.arena = (() => {
       s.position.set(x, 2.6, 14); s.scale.set(3.2, .8, 1); scene.add(s);
       pads.push({ id, x, z:14 });
     });
+    VR.props.build(scene, mats, at);
   }
   function update(t) {
     for (const p of platforms) { const nx = p.x + Math.sin(t * p.speed) * p.range; p.dx = nx - p.mesh.position.x; p.mesh.position.x = nx; }

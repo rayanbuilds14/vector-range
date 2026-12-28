@@ -21,6 +21,7 @@ Use **C** to crouch: in a browser, Ctrl+W closes the tab.
     js/storage.js       settings and local saving
     js/audio.js         synthesised sounds and music
     js/surfaces.js      metal PBR materials and reflections
+    js/props.js         detailed hall models
     js/arena.js         3D hall, lights, platforms, mode pads
     js/player.js        movement and collision
     js/weapons.js       gun stats and animation

@@ -98,7 +98,7 @@ VR.hands = (() => {
     }
     // normals from the field, colour zones from the closest bone
     const count = pos.length / 3, nor = new Float32Array(pos.length), col = new Float32Array(pos.length), uv = new Float32Array(count * 2), out = new Float32Array(pos.length), E = .0012;
-    const base = [.024, .028, .038], panel = [.066, .076, .104], pad = [.011, .012, .016];
+    const base = [.02, .0205, .022], panel = [.05, .051, .054], pad = [.01, .01, .011];
     for (let i = 0; i < count; i++) {
       const x = pos[i*3], y = pos[i*3+1], z = pos[i*3+2];
       let gx = field(x+E,y,z) - field(x-E,y,z), gy = field(x,y+E,z) - field(x,y-E,z), gz = field(x,y,z+E) - field(x,y,z-E); const l = Math.hypot(gx, gy, gz) || 1; gx /= l; gy /= l; gz /= l;
@@ -144,7 +144,7 @@ VR.hands = (() => {
 
   const shapes = {};
   const handMat = {};
-  function create(kind, m, accent, o = {}) {
+  function create(kind, m, o = {}) {
     const key = kind + (o.hw || '');
     const pose = (shapes[key] = shapes[key] || (() => {
       const p = kind === 'grip' ? gripPose()

@@ -10,12 +10,12 @@ VR.game = (() => {
   const gunScene = new THREE.Scene(), gunCam = new THREE.PerspectiveCamera(60, 1, .01, 10);
   gunScene.environment = VR.gunkit.environment(renderer);
   const lamp = (color, power, x, y, z) => { const l = new THREE.DirectionalLight(color, power); l.position.set(x, y, z); gunScene.add(l); };
-  lamp(0xfff1e0, .9, -1, 1.6, .8); lamp(0x66d8ff, .6, -1.5, .2, -1); lamp(0xff6fb8, .3, 1.5, .5, -.8);
-  gunScene.add(new THREE.HemisphereLight(0xdfe8ff, 0x30304a, .35), W.group);
+  lamp(0xfff8f0, 1.1, -1, 1.6, .8); lamp(0xeef4ff, .7, -1.5, .2, -1); lamp(0xffffff, .4, 1.5, .5, -.8);
+  gunScene.add(new THREE.HemisphereLight(0xffffff, 0x3a3a40, .45), W.group);
   VR.arena.build(scene, renderer); VR.targets.init(scene);
   const G = { playing:false, paused:false };
   const ray = new THREE.Raycaster(), tracers = [];
-  let mouse = false, aim = false, trigger = false, last = performance.now(), t = 0, markT = 0, bloom = 0, wheelT = 0;
+  let mouse = false, aim = false, trigger = false, last = performance.now(), t = 0, markT = 0, bloom = 0, wheelT = 0, stride = 0, fall = 0;
 
   function applySettings() {
     VR.arena.graphics(renderer);
@@ -49,7 +49,7 @@ VR.game = (() => {
     ray.set(camera.position, dir);
     const meshes = VR.targets.list.map(x => x.mesh).concat(VR.arena.solids.map(s => s.mesh));
     const h = ray.intersectObjects(meshes, false)[0];
-    return { target: h && VR.targets.list.find(x => x.mesh === h.object), point: h ? h.point : camera.position.clone().addScaledVector(dir, 80) };
+    return { target: h && VR.targets.list.find(x => x.mesh === h.object), solid: !!h, point: h ? h.point : camera.position.clone().addScaledVector(dir, 80) };
   }
   // nearest target in front of you and within reach, not hidden behind something solid
   function slash() {
@@ -62,9 +62,18 @@ VR.game = (() => {
       if (!wall || wall.distance > gap) { best = x; bd = gap; }
     }
     if (!best) return;
-    markT = .12;
+    markT = .12; VR.audio.fx('cut');
     if (M.active && M.LIST[M.active].track) return VR.audio.fx('hit');
     M.stats.shots++; M.hit(best);   // swings that hit nothing do not hurt accuracy
+  }
+  // steps follow the distance walked; landing depends on how fast you fell
+  function footsteps(dt) {
+    const v = Math.hypot(P.vel.x, P.vel.z);
+    if (!P.onGround) { fall = Math.min(fall, P.vel.y); return; }
+    if (fall < -3) { VR.audio.fx('land', { vol:Math.min(1, -fall / 9) }); stride = 0; }
+    fall = 0;
+    if (v < 1) { stride = 1; return; }
+    if ((stride += v * dt) > (v > 6.5 ? 2.5 : 1.9)) { stride = 0; VR.audio.fx('step', { vol:P.crouch ? .3 : v > 6.5 ? 1 : .7, bend:.09 }); }
   }
   function shoot() {
     if (W.def.melee) return W.attack(false);
@@ -72,15 +81,19 @@ VR.game = (() => {
     if (!W.fire()) return;
     const tracking = M.active && M.LIST[M.active].track;
     if (!tracking) M.stats.shots++;
-    const hits = new Set();
+    const hits = new Set(); let wall = null;
     for (let i = 0; i < W.def.pellets; i++) {
       const c = cast(spread, offset);
-      if (c.target) hits.add(c.target);
+      if (c.target) hits.add(c.target); else if (c.solid) wall = c.point;
       if (VR.cfg.effectsOn && i < 4) {
         const from = new THREE.Vector3(.18 * (1 - W.ads), -.13, -.8).applyQuaternion(camera.quaternion).add(camera.position);
         const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, c.point]), new THREE.LineBasicMaterial({ color:W.def.color }));
         scene.add(line); tracers.push({ line, life:.06 });
       }
+    }
+    if (wall && !hits.size) {
+      const to = wall.clone().sub(camera.position), far = to.length(); to.applyQuaternion(camera.quaternion.clone().invert());
+      VR.audio.fx('metal', { vol:1 / (1 + far * .06), pan:to.x / far * .8, delay:far / 340, bend:.12 });
     }
     if (hits.size) {
       // a shot counts as one hit for accuracy, even if pellets clip several targets
@@ -125,7 +138,7 @@ VR.game = (() => {
     if (!G.paused) {
       t += dt; VR.arena.update(t);
       if (G.playing) {
-        P.update(dt);
+        P.update(dt); footsteps(dt);
         if (mouse && (W.def.auto || trigger)) shoot();
         trigger = false; bloom = Math.max(0, bloom - dt * 7); markT -= dt;
         VR.recoil.update(dt, W.id, W.def.rate); wheelT -= dt;

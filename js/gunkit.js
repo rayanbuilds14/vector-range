@@ -61,33 +61,31 @@ VR.gunkit = (() => {
     };
     return maps;
   }
-  const cache = {};
-  function materials(accent) {
-    if (cache[accent]) return cache[accent];
+  let cache = null;
+  function materials() {
+    if (cache) return cache;
     const t = textures();
     // colours are written as normal sRGB hex and converted, because three r149 treats raw hex as linear light
     const lin = c => new THREE.Color(c).convertSRGBToLinear();
     const M = (color, metalness, roughness, extra) => new THREE.MeshStandardMaterial(Object.assign({ color:lin(color), metalness, roughness, envMapIntensity:1.15 }, extra));
     const N = (k, x = {}) => Object.assign({ map:t.wear, roughnessMap:t.brush, normalMap:t.brushN, normalScale:new THREE.Vector2(k, k) }, x);
-    const paint = new THREE.Color(accent);
-    return cache[accent] = {
-      gunmetal: M(0x6a7180, .8, .62, N(.25)),
-      shell:    M(0x4b515e, .35, .62, N(.2)),
-      steel:    M(0xc3cad6, 1, .42, N(.3)),
-      edge:     M(0x9aa3b3, .9, .5, N(.25)),
-      black:    M(0x2b2e36, .55, .6, N(.2)),
-      polymer:  M(0x343944, 0, .74, { roughnessMap:t.brush, normalMap:t.stip, normalScale:new THREE.Vector2(.4, .4) }),
-      light:    M(0xc9ced8, .05, .55, { roughnessMap:t.brush, normalMap:t.stip, normalScale:new THREE.Vector2(.12, .12) }),
-      tan:      M(0x8d6f4e, 0, .7, { map:t.wear, roughnessMap:t.brush, normalMap:t.stip, normalScale:new THREE.Vector2(.35, .35) }),
-      rubber:   M(0x1d1f25, 0, .9, { normalMap:t.chk, normalScale:new THREE.Vector2(.7, .7) }),
-      accent:   M(paint, .25, .48, { roughnessMap:t.brush }),
-      brass:    M(0xd9ab4e, 1, .38, N(.15)),
-      glove:    M(0x30343e, 0, .78, { normalMap:t.stip, normalScale:new THREE.Vector2(.5, .5) }),
-      sleeve:   M(0x465066, 0, .92, { normalMap:t.stip, normalScale:new THREE.Vector2(.6, .6) }),
-      armour:   M(0xb9c0cd, .1, .5, { roughnessMap:t.brush }),
+    // worn finish: paint rubbed through to primer and metal, with dirt in patches
+    const L = (m, worn, o) => VR.surfaces.layered(m, Object.assign({ worn, primer:0x3a3b3e, bare:0xa9acb1, dirt:.18, scale:1.3, grain:3, power:.1 }, o));
+    return cache = {
+      gunmetal: L(M(0x3d4045, .8, .62, N(.25)), .16, { primer:0x4a4d52 }),
+      shell:    L(M(0x26282b, .35, .62, N(.2)), .2),
+      steel:    L(M(0x9a9da2, 1, .42, N(.3)), 0, { dirt:.55 }),
+      edge:     M(0x5b5e63, .9, .5, N(.25)),
+      black:    L(M(0x141517, .55, .6, N(.2)), .17, { bare:0x7d8085, primer:0x1c1d20 }),
+      polymer:  M(0x1d1e20, 0, .74, { roughnessMap:t.brush, normalMap:t.stip, normalScale:new THREE.Vector2(.4, .4) }),
+      rubber:   M(0x131415, 0, .9, { normalMap:t.chk, normalScale:new THREE.Vector2(.7, .7) }),
+      accent:   L(M(0x6d7076, .25, .48, { map:t.wear, roughnessMap:t.brush, normalMap:t.brushN, normalScale:new THREE.Vector2(.1, .1) }), .19),
+      glove:    M(0x1f2124, 0, .78, { normalMap:t.stip, normalScale:new THREE.Vector2(.5, .5) }),
+      sleeve:   M(0x2b2c2d, 0, .92, { normalMap:t.stip, normalScale:new THREE.Vector2(.6, .6) }),
+      armour:   L(M(0x4c4d4f, .1, .5, { map:t.wear, roughnessMap:t.brush, normalMap:t.stip, normalScale:new THREE.Vector2(.1, .1) }), .17, { primer:0x6b717c }),
       glass:    new THREE.MeshStandardMaterial({ color:lin(0x3f8fc0), metalness:.9, roughness:.05, transparent:true, opacity:.28, depthWrite:false }),
       lens:     new THREE.MeshStandardMaterial({ color:lin(0x2a4a7a), metalness:1, roughness:.08, envMapIntensity:2 }),
-      glow:     new THREE.MeshBasicMaterial({ color:lin(paint).lerp(new THREE.Color(0xffffff), .15) })
+      glow:     new THREE.MeshBasicMaterial({ color:lin(0xff2a1a) })
     };
   }
   function place(geo, mat, parent, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
@@ -178,9 +176,9 @@ VR.gunkit = (() => {
   // studio reflections so metal has something to mirror
   function environment(renderer) {
     const s = new THREE.Scene();
-    s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.MeshBasicMaterial({ color:0x333c5c, side:THREE.BackSide })));
+    s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.MeshBasicMaterial({ color:0x55575a, side:THREE.BackSide })));
     const panel = (color, k, w, h, x, y, z) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color:new THREE.Color(color).multiplyScalar(k), side:THREE.DoubleSide })); p.position.set(x, y, z); p.lookAt(0, 0, 0); s.add(p); };
-    panel(0xffffff, 3.5, 9, 3, -2, 7, 2); panel(0xbfe8ff, 2.5, 2, 7, -8, 1, -1); panel(0xff77c0, 1.6, 2, 6, 8, 0, -3); panel(0xffe2b0, 1.4, 6, 2, 2, -1, 8); panel(0x6a5a80, 1, 12, 8, 0, -8, 0);
+    panel(0xffffff, 4, 9, 3, -2, 7, 2); panel(0xffffff, 2.4, 2, 7, -8, 1, -1); panel(0xffffff, 1.4, 2, 6, 8, 0, -3); panel(0xffffff, 1.4, 6, 2, 2, -1, 8); panel(0xffffff, .25, 12, 8, 0, -8, 0);
     return new THREE.PMREMGenerator(renderer).fromScene(s, .03).texture;
   }
   return { materials, path, crease, profile, turned, tube, muzzle, box, screw, rail, bake, place, environment };
