@@ -36,7 +36,7 @@ VR.gunkit = (() => {
     if (maps) return maps;
     // Layered PBR texture set: base colour, roughness, metalness and tangent-space normals.
     const [wear, w] = canvas(grey(220));
-    speckle(w, 1900, 175, 248, 4); scratches(w, 420, '#fff', 90); scratches(w, 230, '#555', 55);
+    speckle(w, 500, 206, 234, 3); scratches(w, 220, '#fff', 90); scratches(w, 60, '#888', 55);
     const [brush, b] = canvas(grey(190));
     for (let i = 0; i < 6500; i++) {
       const v = 120 + rand() * 120 | 0;
@@ -55,7 +55,7 @@ VR.gunkit = (() => {
       k.fillStyle = gr; k.beginPath(); k.arc(cx, cy, 15, 0, 7); k.fill();
     }
     maps = {
-      wear:tex(wear, 5, true), brush:tex(brush, 5), metal:tex(metal, 5),
+      wear:tex(wear, 3, true), brush:tex(brush, 5), metal:tex(metal, 5),
       stip:tex(normals(stip, 1.8), 9), chk:tex(normals(chk, 2.2), 11),
       brushN:tex(normals(brush, .65), 5)
     };
@@ -65,45 +65,73 @@ VR.gunkit = (() => {
   function materials(accent) {
     if (cache[accent]) return cache[accent];
     const t = textures();
-    const M = (color, metalness, roughness, extra) => new THREE.MeshPhysicalMaterial(Object.assign({
-      color, metalness, roughness, envMapIntensity:1.35,
-      clearcoat:metalness > .35 ? .16 : .035, clearcoatRoughness:.42
-    }, extra));
-    const metal = {
-      map:t.wear, metalnessMap:t.metal, roughnessMap:t.brush,
-      normalMap:t.brushN, normalScale:new THREE.Vector2(.42, .42)
-    };
-    const tint = new THREE.Color(accent).multiplyScalar(.75);
+    // colours are written as normal sRGB hex and converted, because three r149 treats raw hex as linear light
+    const lin = c => new THREE.Color(c).convertSRGBToLinear();
+    const M = (color, metalness, roughness, extra) => new THREE.MeshStandardMaterial(Object.assign({ color:lin(color), metalness, roughness, envMapIntensity:1.15 }, extra));
+    const N = (k, x = {}) => Object.assign({ map:t.wear, roughnessMap:t.brush, normalMap:t.brushN, normalScale:new THREE.Vector2(k, k) }, x);
+    const paint = new THREE.Color(accent);
     return cache[accent] = {
-      gunmetal: M(0x4a505c, .85, .55, metal),
-      steel:    M(0xaab2c0, .95, .42, metal),
-      edge:     M(0x8b93a3, .9, .45, metal),
-      black:    M(0x15171c, .7, .5, metal),
-      polymer:  M(0x2c303a, .04, .68, { map:t.wear, roughnessMap:t.brush, normalMap:t.stip, normalScale:new THREE.Vector2(.8, .8) }),
-      tan:      M(0x4d473c, .03, .72, { map:t.wear, roughnessMap:t.brush, normalMap:t.stip }),
-      rubber:   M(0x16181d, 0, .88, { roughnessMap:t.brush, normalMap:t.chk }),
-      accent:   M(tint, .6, .4, metal),
-      brass:    M(0xc9a24a, .92, .32, { map:t.wear, metalnessMap:t.metal, roughnessMap:t.brush, normalMap:t.brushN }),
-      glove:    M(0x23262e, 0, .8, { normalMap:t.stip }),
-      sleeve:   M(0x222838, 0, .9, { normalMap:t.chk, normalScale:new THREE.Vector2(.4, .4) }),
-      glass:    new THREE.MeshStandardMaterial({ color:0x6fd8ff, metalness:.9, roughness:.05, transparent:true, opacity:.22, depthWrite:false }),
-      glow:     new THREE.MeshBasicMaterial({ color:accent })
+      gunmetal: M(0x6a7180, .8, .62, N(.25)),
+      shell:    M(0x4b515e, .35, .62, N(.2)),
+      steel:    M(0xc3cad6, 1, .42, N(.3)),
+      edge:     M(0x9aa3b3, .9, .5, N(.25)),
+      black:    M(0x2b2e36, .55, .6, N(.2)),
+      polymer:  M(0x343944, 0, .74, { roughnessMap:t.brush, normalMap:t.stip, normalScale:new THREE.Vector2(.4, .4) }),
+      light:    M(0xc9ced8, .05, .55, { roughnessMap:t.brush, normalMap:t.stip, normalScale:new THREE.Vector2(.12, .12) }),
+      tan:      M(0x8d6f4e, 0, .7, { map:t.wear, roughnessMap:t.brush, normalMap:t.stip, normalScale:new THREE.Vector2(.35, .35) }),
+      rubber:   M(0x1d1f25, 0, .9, { normalMap:t.chk, normalScale:new THREE.Vector2(.7, .7) }),
+      accent:   M(paint, .25, .48, { roughnessMap:t.brush }),
+      brass:    M(0xd9ab4e, 1, .38, N(.15)),
+      glove:    M(0x30343e, 0, .78, { normalMap:t.stip, normalScale:new THREE.Vector2(.5, .5) }),
+      sleeve:   M(0x465066, 0, .92, { normalMap:t.stip, normalScale:new THREE.Vector2(.6, .6) }),
+      armour:   M(0xb9c0cd, .1, .5, { roughnessMap:t.brush }),
+      glass:    new THREE.MeshStandardMaterial({ color:lin(0x3f8fc0), metalness:.9, roughness:.05, transparent:true, opacity:.28, depthWrite:false }),
+      lens:     new THREE.MeshStandardMaterial({ color:lin(0x2a4a7a), metalness:1, roughness:.08, envMapIntensity:2 }),
+      glow:     new THREE.MeshBasicMaterial({ color:lin(paint).lerp(new THREE.Color(0xffffff), .15) })
     };
   }
   function place(geo, mat, parent, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m;
   }
-  const path = (pts, p) => { pts.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y)); p.closePath(); return p; };
+  // Outline with rounded corners. r is the corner radius, limited by the edge lengths.
+  function path(pts, p, r = .004) {
+    const n = pts.length;
+    pts.forEach((q, i) => {
+      const a = pts[(i + n - 1) % n], b = pts[(i + 1) % n], la = Math.hypot(a[0]-q[0], a[1]-q[1]), lb = Math.hypot(b[0]-q[0], b[1]-q[1]);
+      const k = Math.min(r, la * .45, lb * .45), s = [q[0] + (a[0]-q[0]) / la * k, q[1] + (a[1]-q[1]) / la * k], e = [q[0] + (b[0]-q[0]) / lb * k, q[1] + (b[1]-q[1]) / lb * k];
+      i ? p.lineTo(s[0], s[1]) : p.moveTo(s[0], s[1]); p.quadraticCurveTo(q[0], q[1], e[0], e[1]);
+    });
+    p.closePath(); return p;
+  }
+  // Smooth shading across soft angles, crisp shading across hard edges.
+  function crease(geo, angle = .7) {
+    const p = geo.attributes.position, n = new Float32Array(p.count * 3), faces = [], at = new Map(), limit = Math.cos(angle), keys = [];
+    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+    for (let i = 0; i < p.count; i += 3) {
+      A.fromBufferAttribute(p, i); B.fromBufferAttribute(p, i + 1).sub(A); C.fromBufferAttribute(p, i + 2).sub(A); B.cross(C);
+      const w = B.length() || 1e-12; faces.push([B.x / w, B.y / w, B.z / w, w]);
+      for (let k = 0; k < 3; k++) { const key = Math.round(p.getX(i+k) * 2e4) + '_' + Math.round(p.getY(i+k) * 2e4) + '_' + Math.round(p.getZ(i+k) * 2e4); keys.push(key); const l = at.get(key); l ? l.push(i / 3) : at.set(key, [i / 3]); }
+    }
+    for (let i = 0; i < p.count; i++) {
+      const f = faces[i / 3 | 0]; let x = 0, y = 0, z = 0;
+      for (const j of at.get(keys[i])) { const g = faces[j]; if (f[0]*g[0] + f[1]*g[1] + f[2]*g[2] >= limit) { x += g[0]*g[3]; y += g[1]*g[3]; z += g[2]*g[3]; } }
+      const l = Math.hypot(x, y, z) || 1; n[i*3] = x / l; n[i*3+1] = y / l; n[i*3+2] = z / l;
+    }
+    geo.setAttribute('normal', new THREE.BufferAttribute(n, 3)); return geo;
+  }
   // Bevelled side-profile part. Bevel and side faces can take a second (worn edge) material.
+  // o.round = corner radius, o.shape(f, y) = width multiplier for sculpted, non-flat sides.
   function profile(parent, pts, width, mat, o = {}) {
-    const shape = path(pts, new THREE.Shape()); (o.holes || []).forEach(h => shape.holes.push(path(h, new THREE.Path())));
-    const b = Math.min(o.bevel == null ? .006 : o.bevel, width * .3);
-    const geo = new THREE.ExtrudeGeometry(shape, { depth:width - 2 * b, bevelEnabled:b > 0, bevelThickness:b, bevelSize:b, bevelOffset:-b, bevelSegments:2 });
+    const r = o.round == null ? .004 : o.round, shape = path(pts, new THREE.Shape(), r); (o.holes || []).forEach(h => shape.holes.push(path(h, new THREE.Path(), Math.min(r, .004))));
+    const b = Math.min(o.bevel == null ? .005 : o.bevel, width * .3);
+    let geo = new THREE.ExtrudeGeometry(shape, { depth:width - 2 * b, bevelEnabled:b > 0, bevelThickness:b, bevelSize:b, bevelOffset:-b, bevelSegments:b > .003 ? 3 : 1, curveSegments:r > .01 ? 6 : 3 });
     geo.translate(0, 0, -(width - 2 * b) / 2); geo.rotateY(Math.PI / 2);
-    return place(geo, o.edge ? [mat, o.edge] : mat, parent, o.x || 0, 0, 0);
+    if (geo.index) geo = geo.toNonIndexed();
+    if (o.shape) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * o.shape(-p.getZ(i), p.getY(i))); }
+    return place(crease(geo), o.edge ? [mat, o.edge] : mat, parent, o.x || 0, 0, 0);
   }
   // Round part along the barrel axis. stations = [forward, radius] pairs.
-  function turned(parent, mat, stations, x, y, seg = 24) {
+  function turned(parent, mat, stations, x, y, seg = 32) {
     const pts = stations.map(([f, r]) => new THREE.Vector2(r, f));
     const geo = new THREE.LatheGeometry(pts, seg); geo.rotateX(-Math.PI / 2);
     return place(geo, mat, parent, x, y, 0);
@@ -121,27 +149,6 @@ VR.gunkit = (() => {
   function rail(parent, m, f0, f1, y, w = .03) {
     box(parent, m.black, w * .7, .008, f1 - f0, 0, y, (f0 + f1) / 2);
     for (let f = f0 + .007; f < f1 - .005; f += .017) box(parent, m.gunmetal, w, .007, .009, 0, y + .007, f);
-  }
-  // gloved hand wrapped around a grip, with a forearm heading out of frame
-  function hand(m, side, support) {
-    const g = new THREE.Group();
-    const cap = (mat, r, len, x, y, z, rx, ry, rz) => place(new THREE.CapsuleGeometry(r, len, 4, 12), mat, g, x, y, z, rx, ry, rz);
-    if (support) {   // cupped under a fore-end
-      cap(m.glove, .028, .045, -.012, -.028, 0, Math.PI / 2);
-      for (let i = 0; i < 4; i++) { cap(m.glove, .011, .045, .022, -.014, -.036 + i * .024, 0, 0, -.45); cap(m.glove, .01, .02, .037, .018, -.036 + i * .024, 0, 0, .15); }
-      cap(m.glove, .013, .04, -.04, .004, -.005, Math.PI / 2.4);
-    } else {
-      cap(m.glove, .027, .05, side * .014, -.012, .022, -.3);
-      for (let i = 0; i < 3; i++) { const y = .002 - i * .025; cap(m.glove, .0115, .036, 0, y, -.037 + i * .008, 0, 0, Math.PI / 2); cap(m.glove, .011, .03, -.031, y, -.018 + i * .008, Math.PI / 2); }
-      cap(m.glove, .011, .055, -.036, .03, -.005, Math.PI / 2.2);
-    }
-    const from = new THREE.Vector3(support ? -.02 : side * .02, -.045, .045), to = new THREE.Vector3(support ? -.3 : .13, -.4, .46);
-    const dir = to.clone().sub(from), arm = (mat, r0, r1, a, b) => {
-      const s = place(new THREE.CylinderGeometry(r1, r0, dir.length() * (b - a), 16), mat, g);
-      s.position.copy(from).addScaledVector(dir, (a + b) / 2); s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-    };
-    arm(m.glove, .029, .036, 0, .24); arm(m.black, .041, .041, .24, .31); arm(m.sleeve, .042, .066, .31, 1);
-    return g;
   }
   // merge all static meshes in a group by material, to keep draw calls low
   function bake(group) {
@@ -176,5 +183,5 @@ VR.gunkit = (() => {
     panel(0xffffff, 3.5, 9, 3, -2, 7, 2); panel(0xbfe8ff, 2.5, 2, 7, -8, 1, -1); panel(0xff77c0, 1.6, 2, 6, 8, 0, -3); panel(0xffe2b0, 1.4, 6, 2, 2, -1, 8); panel(0x6a5a80, 1, 12, 8, 0, -8, 0);
     return new THREE.PMREMGenerator(renderer).fromScene(s, .03).texture;
   }
-  return { materials, profile, turned, tube, muzzle, box, screw, rail, hand, bake, place, environment };
+  return { materials, path, crease, profile, turned, tube, muzzle, box, screw, rail, bake, place, environment };
 })();

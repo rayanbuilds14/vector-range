@@ -35,7 +35,7 @@ VR.player = (() => {
     if (!s.crouch && s.height < 1.6 && VR.arena.solids.some(b => overlaps(b, 1.7))) h = 1.1;
     s.height += (h - s.height) * (1 - Math.exp(-14 * dt));
     const f = (k.forward ? 1 : 0) - (k.back ? 1 : 0), r = (k.right ? 1 : 0) - (k.left ? 1 : 0);
-    const speed = (h < 1.6 ? 2.8 : s.sprint && f > 0 ? 8.5 : 5.2), len = Math.hypot(f, r) || 1;
+    const speed = (h < 1.6 ? 2.8 : s.sprint && f > 0 ? 8.5 : 5.2) * (VR.weapons.def.run || 1), len = Math.hypot(f, r) || 1;
     const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw);
     const tx = (r * cos - f * sin) / len * speed, tz = (-r * sin - f * cos) / len * speed;
     // Frame-rate-independent acceleration and braking for smoother starts and stops.

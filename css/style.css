@@ -19,8 +19,12 @@ body{background:#0a0d1c;color:#eef2ff;font:14px/1.4 "Segoe UI",system-ui,sans-se
 #top b{display:block;font-size:22px;letter-spacing:0}
 #mode{position:absolute;top:80px;width:100%;text-align:center;letter-spacing:4px;color:#ffcc4d;font-weight:700}
 #hint{position:absolute;bottom:22px;width:100%;text-align:center;opacity:.8}
-#ammo{position:absolute;right:30px;bottom:24px;text-align:right;letter-spacing:2px}
+#ammo{text-shadow:0 0 3px #000,0 1px 8px rgba(0,0,0,.9);position:absolute;right:30px;bottom:24px;text-align:right;letter-spacing:2px}
 #ammo b{display:block;font-size:40px}
+#slots{position:absolute;right:30px;bottom:112px;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:12px;letter-spacing:1px}
+#slots div{background:#0c1128aa;padding:3px 10px;opacity:.6;border-right:2px solid transparent}
+#slots div.on{opacity:1;border-right-color:#36e0ff}
+#slots b{color:#36e0ff;margin-right:8px}
 #hitmark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:26px;opacity:0;color:#fff}
 #board{position:absolute;inset:15% 20%;background:#0c1128ee;border:1px solid #36e0ff;padding:20px;overflow:hidden}
 #menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;animation:fade .3s}
@@ -28,7 +32,7 @@ body{background:#0a0d1c;color:#eef2ff;font:14px/1.4 "Segoe UI",system-ui,sans-se
 .panel{position:relative;width:min(920px,94vw);height:min(620px,92vh);display:grid;grid-template:"h h" auto "n p" 1fr/220px 1fr;gap:18px}
 h1{grid-area:h;font-size:38px;font-style:italic;letter-spacing:3px}h1 span{color:#36e0ff;margin-left:10px}
 h2{margin-bottom:12px;letter-spacing:2px;color:#36e0ff}
-nav{grid-area:n;display:flex;flex-direction:column;gap:6px;overflow:auto}
+nav{grid-area:n;display:flex;flex-direction:column;gap:6px;overflow:hidden auto;padding-right:4px}
 button{background:#18204599;color:#eef2ff;border:0;border-left:3px solid #36e0ff;padding:10px 14px;text-align:left;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:.15s;letter-spacing:1px}
 button:hover,button.on{background:#36e0ff;color:#071022;transform:translateX(4px)}
 #page{grid-area:p;background:#0c1128dd;padding:22px;overflow:auto;animation:fade .25s}
@@ -43,3 +47,4 @@ table{width:100%;border-collapse:collapse}td,th{padding:5px;text-align:left;bord
 @keyframes drift{50%{background-position:100% 100%}}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}}
 @media(max-width:700px){.panel{grid-template:"h" auto "n" auto "p" 1fr/1fr}nav{flex-direction:row;flex-wrap:wrap}}
+.card{background:#18204599;border-left:3px solid #ffcc4d;padding:10px 14px;min-height:74px;font-size:13px}

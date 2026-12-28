@@ -31,11 +31,18 @@ VR.ui = (() => {
       row('Movement pattern', c, 'tMove', 'select', ['default','static','strafe','jump','random']);
     },
     weapons() {
-      el('h2', 'WEAPON SELECTION'); const g = el('div', '', page, 'cards');
+      const k = VR.cfg.keys, key = a => k[a].replace(/Digit|Key/, '');
+      el('h2', `MAIN WEAPON · KEY ${key('primary')}`); const g = el('div', '', page, 'cards');
       for (const [id, d] of Object.entries(VR.weapons.LIST)) {
+        if (d.slot) continue;
         const b = btn(`${d.name}<small>${d.type} · ${d.mag} rounds · ${Math.round(60/d.rate)} rpm · ${d.reload}s reload</small>`, () => { VR.cfg.gun = id; VR.save(); VR.weapons.equip(id); show('weapons'); }, g);
         if (VR.cfg.gun === id) b.className = 'on';
       }
+      el('h2', 'ALWAYS WITH YOU').style.marginTop = '18px'; const s = el('div', '', page, 'cards'), L = VR.weapons.LIST;
+      el('div', `<b>${L.pistol.name}</b><small>Sidearm · key ${key('sidearm')} · ${L.pistol.mag} rounds</small>`, s, 'card');
+      el('div', `<b>${L.knife.name}</b><small>Knife · key ${key('knife')} · left click slash, right click stab · run faster</small>`, s, 'card');
+      el('p', `Switch with the number keys or mouse wheel. ${key('swap')} goes back to your last weapon.`).style.margin = '14px 0';
+      row('Recoil strength', VR.cfg, 'recoil', 'range', 0, 1.5, .1);
     },
     crosshair() {
       el('h2', 'CROSSHAIR'); const p = el('canvas', null); p.id = 'preview'; p.width = p.height = 110;

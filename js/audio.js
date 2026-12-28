@@ -47,6 +47,8 @@ VR.audio = (() => {
     if (name === 'kill') { tone(d, 880, 1760, .12, .35, 'sine', t); tone(d, 1320, 2640, .15, .2, 'sine', t + .04); }
     if (name === 'reload') { burst(d, 2500, .06, .3, t); burst(d, 3500, .06, .35, t + .25); }
     if (name === 'empty') tone(d, 300, 200, .05, .2, 'square', t);
+    if (name === 'swing') { burst(d, 1900, .16, .28, t); burst(d, 5200, .07, .12, t + .04); }
+    if (name === 'draw') { burst(d, 3800, .035, .18, t); burst(d, 2400, .05, .2, t + .09); }
     if (name === 'jump') burst(d, 500, .12, .2, t);
   }
   function music() {

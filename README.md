@@ -10,7 +10,8 @@ Optional local server: `node tools/serve.js`, then open http://localhost:8000
 
 ## Controls
 WASD move, Shift sprint, Ctrl or C crouch, Space jump, mouse aim, left click fire,
-right click aim down sights, R reload, E start a mode on a pad, Tab scoreboard, Esc pause.
+right click aim down sights, 1 main weapon, 2 sidearm, 3 knife, Q last weapon, mouse wheel to cycle,
+knife: left click slash, right click stab. R reload, E start a mode on a pad, Tab scoreboard, Esc pause.
 
 Use **C** to crouch: in a browser, Ctrl+W closes the tab.
 
@@ -19,11 +20,15 @@ Use **C** to crouch: in a browser, Ctrl+W closes the tab.
     css/style.css       menus and HUD
     js/storage.js       settings and local saving
     js/audio.js         synthesised sounds and music
+    js/surfaces.js      metal PBR materials and reflections
     js/arena.js         3D hall, lights, platforms, mode pads
     js/player.js        movement and collision
     js/weapons.js       gun stats and animation
     js/gunkit.js        weapon textures, materials and part shapes
+    js/hands.js         sculpted first-person hands and arms
     js/gunmodels.js     the six weapon models
+    js/recoil.js        spray patterns
+    js/orb.js           target look
     js/targets.js       target spawning and movement
     js/modes.js         training modes and scoring
     js/crosshair.js     crosshair drawing and presets
@@ -58,22 +63,23 @@ Use **C** to crouch: in a browser, Ctrl+W closes the tab.
 - Reduced the artificial floor grid and added separate roughness and micro-relief maps for arena surfaces.
 
 
-## Poly Haven wall texture
-- Applied the supplied herringbone concrete 4K base-colour texture to all four main arena wall meshes.
-- Added a browser-compatible 2K height-derived bump map for subtle tile relief.
-- Kept a procedural fallback while local texture images load.
-- The original `.blend` and EXR source maps are not required at runtime; the browser uses the optimized JPG and PNG assets.
-
-
-## Full Poly Haven concrete surface update
-- The supplied herringbone concrete colour texture is now applied to all arena walls, the floor and the ceiling.
-- Each surface has its own UV repeat scale to keep the pattern size consistent with the larger geometry.
-- The supplied height map adds restrained surface relief across all three surface types.
-- A colour-only fallback is used if the height map cannot load.
-
-
-## Extra texture detail and infinite-ammo practice update
-- Increased the herringbone texture tiling density on walls, floor and ceiling.
-- Increased height-map relief for more visible tile edges and concrete grain.
-- Added surface-specific roughness variation to walls, floor and ceiling.
+## Infinite-ammo practice update
 - Enabled infinite magazine ammo for uninterrupted aim practice; the ammo counter stays full and reload input no longer starts a reload.
+
+
+## Metal PBR surfaces
+- Walls are bolted brushed-steel panels, the floor is worn tread plate and the roof is ribbed metal decking.
+- Each has colour, normal, roughness and metalness maps generated in code at real-world scale, plus baked-style corner shading.
+- The metal reflects a blurred version of the hall's light panels and neon strips.
+- Quality Low uses half-size maps (applies after a page reload).
+
+
+## Gun and hand models
+- All six guns rebuilt with rounded, smooth-shaded parts, layered panels, detailed magazines, optics, stocks and muzzles.
+- New sculpted hands wrap around each grip, with a separate support-hand hold for the pistol, long guns and foregrips.
+
+
+## Loadout, knife and recoil
+- Three slots: main weapon, Pip-9 sidearm and Edge knife. You run faster with the knife out.
+- Each gun has a fixed spray pattern: accurate first shot, climb, then side-to-side sway. Pull the mouse against it to stay on target.
+- Recoil strength is under Weapons (0 turns it off).

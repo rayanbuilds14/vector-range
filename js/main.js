@@ -12,11 +12,10 @@ VR.game = (() => {
   const lamp = (color, power, x, y, z) => { const l = new THREE.DirectionalLight(color, power); l.position.set(x, y, z); gunScene.add(l); };
   lamp(0xfff1e0, .9, -1, 1.6, .8); lamp(0x66d8ff, .6, -1.5, .2, -1); lamp(0xff6fb8, .3, 1.5, .5, -.8);
   gunScene.add(new THREE.HemisphereLight(0xdfe8ff, 0x30304a, .35), W.group);
-  VR.arena.build(scene); VR.targets.init(scene);
+  VR.arena.build(scene, renderer); VR.targets.init(scene);
   const G = { playing:false, paused:false };
   const ray = new THREE.Raycaster(), tracers = [];
-  let mouse = false, aim = false, trigger = false, last = performance.now(), t = 0, markT = 0, bloom = 0, kickOwed = 0;
-  let cameraKick = 0, cameraKickSide = 0;
+  let mouse = false, aim = false, trigger = false, last = performance.now(), t = 0, markT = 0, bloom = 0, wheelT = 0;
 
   function applySettings() {
     VR.arena.graphics(renderer);
@@ -28,7 +27,7 @@ VR.game = (() => {
   }
   function release() { P.down = {}; mouse = aim = trigger = false; }
   function play(id) {
-    VR.audio.init(); P.reset(); W.equip(VR.cfg.gun); P.sprint = P.crouch = false; release();
+    VR.audio.init(); P.reset(); W.preload(); W.equip(VR.cfg.gun); W.prev = 'sidearm'; P.sprint = P.crouch = false; release();
     M.start(id); G.playing = true; G.paused = false; VR.ui.menu(false); lock();
   }
   function pause() { if (!G.playing || G.paused) return; G.paused = true; release(); VR.ui.menu(true); VR.ui.show('play'); }
@@ -39,26 +38,43 @@ VR.game = (() => {
   function spreadNow() {
     const moving = Math.hypot(P.vel.x, P.vel.z), x = VR.cfg.xh;
     const move = x.moveErr ? (moving * .004 + (P.onGround ? 0 : .03)) : 0;
-    const fire = x.fireErr ? bloom * W.def.spread : 0;
+    const fire = x.fireErr ? bloom * W.def.spread * .4 : 0;
     const base = W.def.pellets > 1 ? W.def.spread : W.def === W.LIST.sniper ? W.def.spread * (1 - W.ads) : W.def.spread * .15;
     return (base + move + fire) * (P.crouch ? .7 : 1);
   }
-  function cast(spread) {
+  // offset = [up, right] angle between the crosshair and the bullet
+  function cast(spread, offset = [0, 0]) {
     const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * spread;
-    const dir = new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, -1).normalize().applyQuaternion(camera.quaternion);
+    const dir = new THREE.Vector3(Math.cos(a) * r + Math.tan(offset[1]), Math.sin(a) * r + Math.tan(offset[0]), -1).normalize().applyQuaternion(camera.quaternion);
     ray.set(camera.position, dir);
     const meshes = VR.targets.list.map(x => x.mesh).concat(VR.arena.solids.map(s => s.mesh));
     const h = ray.intersectObjects(meshes, false)[0];
     return { target: h && VR.targets.list.find(x => x.mesh === h.object), point: h ? h.point : camera.position.clone().addScaledVector(dir, 80) };
   }
+  // nearest target in front of you and within reach, not hidden behind something solid
+  function slash() {
+    const look = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), solid = VR.arena.solids.map(s => s.mesh);
+    let best = null, bd = Infinity;
+    for (const x of VR.targets.list) {
+      const to = x.mesh.position.clone().sub(camera.position), d = to.length(), gap = d - x.size * .5; to.divideScalar(d || 1);
+      if (gap > W.def.reach || gap >= bd || to.dot(look) < (gap < .4 ? .3 : .75)) continue;
+      ray.set(camera.position, to); const wall = ray.intersectObjects(solid, false)[0];
+      if (!wall || wall.distance > gap) { best = x; bd = gap; }
+    }
+    if (!best) return;
+    markT = .12;
+    if (M.active && M.LIST[M.active].track) return VR.audio.fx('hit');
+    M.stats.shots++; M.hit(best);   // swings that hit nothing do not hurt accuracy
+  }
   function shoot() {
-    const spread = spreadNow();
+    if (W.def.melee) return W.attack(false);
+    const spread = spreadNow(), offset = VR.recoil.bullet();
     if (!W.fire()) return;
     const tracking = M.active && M.LIST[M.active].track;
     if (!tracking) M.stats.shots++;
     const hits = new Set();
     for (let i = 0; i < W.def.pellets; i++) {
-      const c = cast(spread);
+      const c = cast(spread, offset);
       if (c.target) hits.add(c.target);
       if (VR.cfg.effectsOn && i < 4) {
         const from = new THREE.Vector3(.18 * (1 - W.ads), -.13, -.8).applyQuaternion(camera.quaternion).add(camera.position);
@@ -73,16 +89,12 @@ VR.game = (() => {
       if (!tracking) M.stats.hits = before + 1;
       markT = .12;
     }
-    // Stylized arcade camera feedback with a smooth spring return; not a real-weapon simulation.
-    const k = Math.min(.075, W.def.kick * (1 - W.ads * .25) * 1.35);
-    cameraKick = Math.min(.11, cameraKick + k);
-    cameraKickSide = Math.max(-.018, Math.min(.018, cameraKickSide + (Math.random() - .5) * k * .22));
-    P.pitch += k * .48; kickOwed += k * .48;
+    VR.recoil.kick(W.id, VR.cfg.recoil * (1 - W.ads * .2) * (P.crouch ? .85 : 1));
     bloom = Math.min(4, bloom + 1);
   }
   // tracking accuracy = share of firing time with the crosshair on the target
   function trackScore(dt) {
-    if (!mouse || W.reloadT > 0) return;
+    if (!mouse || W.reloadT > 0 || W.def.melee) return;
     M.stats.fireTime += dt;
     if (cast(0).target) { M.stats.onTime += dt; M.stats.score += dt * 100; }
   }
@@ -94,8 +106,10 @@ VR.game = (() => {
     $('hReact').textContent = r && !tracking ? r + 'ms' : '-';
     $('mode').textContent = M.active ? M.LIST[M.active].name.toUpperCase() : 'FREE RANGE';
     $('wName').textContent = W.def.name;
-    $('hAmmo').textContent = W.reloadT > 0 ? 'RELOADING' : W.ammo + ' / ' + W.def.mag;
+    $('hAmmo').textContent = W.def.melee ? '' : W.reloadT > 0 ? 'RELOADING' : W.ammo + ' / ' + W.def.mag;
     $('hitmark').style.opacity = markT > 0 ? 1 : 0;
+    const loadout = W.slot + VR.cfg.gun + VR.cfg.keys.primary + VR.cfg.keys.sidearm + VR.cfg.keys.knife;
+    if (loadout !== G.loadout) { G.loadout = loadout; $('slots').innerHTML = W.SLOTS.map(s => `<div class="${s === W.slot ? 'on' : ''}"><b>${VR.cfg.keys[s].replace(/Digit|Key/, '')}</b>${W.LIST[W.idIn(s)].name}</div>`).join(''); }
     const pad = !M.active && VR.arena.pads.find(p => Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < 1.6);
     $('hint').textContent = !document.pointerLockElement ? 'Click to capture the mouse' : pad ? `Press ${VR.cfg.keys.use.replace('Key','')} to start ${M.LIST[pad.id].name}` : 'Esc pause · Tab scoreboard';
     G.pad = pad;
@@ -114,9 +128,7 @@ VR.game = (() => {
         P.update(dt);
         if (mouse && (W.def.auto || trigger)) shoot();
         trigger = false; bloom = Math.max(0, bloom - dt * 7); markT -= dt;
-        const back = Math.min(kickOwed, (1 - Math.exp(-13 * dt)) * kickOwed);
-        kickOwed -= back; P.pitch -= back;
-        cameraKick *= Math.exp(-11 * dt); cameraKickSide *= Math.exp(-14 * dt);
+        VR.recoil.update(dt, W.id, W.def.rate); wheelT -= dt;
         M.update(dt); if (M.active === 'tracking') trackScore(dt);
       }
       for (let i = tracers.length - 1; i >= 0; i--) if ((tracers[i].life -= dt) <= 0) { const x = tracers[i].line; scene.remove(x); x.geometry.dispose(); x.material.dispose(); tracers.splice(i, 1); }
@@ -125,8 +137,10 @@ VR.game = (() => {
       const moveAmount = P.onGround ? Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 5.5) : 0;
       const walkBob = Math.sin(t * 9.5) * .012 * moveAmount;
       camera.position.set(P.pos.x, P.pos.y + P.height - .1 + walkBob, P.pos.z);
-      camera.rotation.set(P.pitch - cameraKick, P.yaw + cameraKickSide, 0);
+      const [up, side] = VR.recoil.view();
+      camera.rotation.set(Math.max(-1.56, Math.min(1.56, P.pitch + up)), P.yaw - side, 0);
       W.update(G.paused ? 0 : dt, aim, P.onGround ? Math.min(1.5, Math.hypot(P.vel.x, P.vel.z) / 5) : 0, t);
+      if (W.strike) { W.strike = null; slash(); }
       hud();
     } else { camera.position.set(Math.sin(t * .1) * 14, 8, 24); camera.lookAt(0, 2, -14); }
     // FOV is horizontal at 16:9; aiming down sights zooms in
@@ -147,6 +161,8 @@ VR.game = (() => {
     P.down[a] = true; if (e.repeat) return;
     P.press(a);
     if (a === 'reload') W.reload();
+    if (W.SLOTS.includes(a)) W.select(a);
+    if (a === 'swap') W.swap();
     if (a === 'use' && G.pad) M.start(G.pad.id);
     if (a === 'score') { $('board').innerHTML = `<h2>SCOREBOARD</h2><p>Current: ${Math.round(M.stats.score)} pts · ${M.stats.kills} targets · ${M.stats.escaped} escaped · ${Math.round(M.stats.time)}s</p><br>` + VR.ui.table(VR.cfg.history.slice(0, 8)); $('board').hidden = false; }
   });
@@ -161,8 +177,12 @@ VR.game = (() => {
     if (!G.playing || G.paused) return;
     if (!document.pointerLockElement) return lock();
     if (e.button === 0) { mouse = true; trigger = true; }
-    if (e.button === 2) aim = true;
+    if (e.button === 2) { if (W.def.melee) W.attack(true); else aim = true; }
   });
+  addEventListener('wheel', e => {
+    if (!G.playing || G.paused || !document.pointerLockElement || wheelT > 0 || !e.deltaY) return;
+    wheelT = .15; W.cycle(Math.sign(e.deltaY));
+  }, { passive:true });
   addEventListener('mouseup', e => { if (e.button === 0) mouse = false; if (e.button === 2) aim = false; });
   addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) pause(); });
