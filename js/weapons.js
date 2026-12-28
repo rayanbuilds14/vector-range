@@ -42,7 +42,7 @@ VR.weapons = (() => {
   const swap = () => select(w.prev);
   function equip(id) {
     if (!LIST[id]) id = 'rifle';
-    w.id = id; w.slot = LIST[id].slot || 'primary'; w.swing = w.strike = null; VR.recoil.reset();
+    w.id = id; w.slot = LIST[id].slot || 'primary'; w.swing = w.strike = null; VR.recoil.release();
     if (w.prev === w.slot) w.prev = w.slot === 'primary' ? 'sidearm' : 'primary';
     w.def = LIST[id]; w.ammo = w.def.mag; w.cool = 0; w.reloadT = 0; w.recoil = 0;
     if (w.model) w.group.remove(w.model);

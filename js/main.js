@@ -27,7 +27,7 @@ VR.game = (() => {
   }
   function release() { P.down = {}; mouse = aim = trigger = false; }
   function play(id) {
-    VR.audio.init(); P.reset(); W.preload(); W.equip(VR.cfg.gun); W.prev = 'sidearm'; P.sprint = P.crouch = false; release();
+    VR.audio.init(); P.reset(); W.preload(); W.equip(VR.cfg.gun); W.prev = 'sidearm'; VR.recoil.reset(); P.sprint = P.crouch = false; release();
     M.start(id); G.playing = true; G.paused = false; VR.ui.menu(false); lock();
   }
   function pause() { if (!G.playing || G.paused) return; G.paused = true; release(); VR.ui.menu(true); VR.ui.show('play'); }

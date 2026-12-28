@@ -22,6 +22,8 @@ VR.recoil = (() => {
     return [up, side];
   }
   function reset() { s.shots = s.up = s.side = s.viewUp = s.viewSide = s.idle = 0; }
+  // forget the spray but let the view glide back, used when switching weapons
+  function release() { s.shots = s.up = s.side = s.idle = 0; }
   // call after a bullet has left the barrel. scale: aiming, crouching and the recoil setting
   function kick(id, scale) {
     s.shots = Math.round(s.shots) + 1; s.idle = 0;
@@ -36,5 +38,5 @@ VR.recoil = (() => {
   // camera offset in radians, and the extra angle between crosshair and bullet
   const view = () => [s.viewUp * RAD, s.viewSide * RAD];
   const bullet = () => [(s.up - s.viewUp) * RAD, (s.side - s.viewSide) * RAD];
-  return Object.assign(s, { at, kick, update, reset, view, bullet });
+  return Object.assign(s, { at, kick, update, reset, release, view, bullet });
 })();
