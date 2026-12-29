@@ -96,6 +96,7 @@ html{font-size:clamp(13px,min(1.1vw,1.76vh),20px)}
 .slot b,.gun b{font-size:1.15rem;letter-spacing:.03em}
 .slot .key{position:absolute;right:.8rem;top:.7rem}
 .slot img{display:block;width:100%;height:5.2rem;object-fit:contain;margin-top:.5rem}
+.slot img,.gun img{filter:brightness(.52) contrast(1.12)}   /* match the black guns in the game */
 .slot.full img{height:9.2rem}
 .slot canvas{display:block;margin:.3rem auto 0;width:110px;height:110px}
 .key{font-size:.88rem;font-weight:700;border:1px solid #ffffff55;padding:0 .45rem;min-width:1.7rem;text-align:center}
