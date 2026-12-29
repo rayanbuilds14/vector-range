@@ -83,7 +83,8 @@ VR.ui = (() => {
       const b = el('div', '', box, 'btns'); btn('RESUME', () => VR.game.resume(), b, 'b main wide'); btn('RESTART', () => play(id), b, 'b wide');
       btn(M.active ? 'END SESSION' : 'LEAVE THE RANGE', () => { played = M.active; VR.game.quit(); }, b, 'b warn wide');
       const t = el('div', '', box, 'tiles'); tile(Math.round(st.score).toLocaleString('en-US'), 'Score', t); tile(Math.round(M.accuracy(st)) + '%', 'Accuracy', t);
-      if (id !== 'tracking') { tile(st.kills, 'Targets hit', t); tile(M.avg(st.reacts) ? M.avg(st.reacts) + ' ms' : '-', 'Avg reaction', t); }
+      tile(st.kills, id === 'tracking' ? 'Targets broken' : 'Targets hit', t);
+      if (id !== 'tracking') { tile(M.avg(st.reacts) ? M.avg(st.reacts) + ' ms' : '-', 'Avg reaction', t); }
       el('p', `Esc also resumes. You can change weapons, crosshair and settings from the bar above and come back.${M.active ? ' End session shows your results.' : ''}`, box, 'note');
     },
     modes() {
@@ -144,7 +145,8 @@ VR.ui = (() => {
       const s = el('div', `<b>${score.toLocaleString('en-US')}</b>`, box, 'score');
       if (!saved) el('span', 'Too short to save', s); else if (score > 0 && (before == null || score > before)) { el('span', 'NEW BEST', s, 'new'); if (before != null) el('span', `Previous best ${points(before)}`, s); } else el('span', `Best score ${points(Math.max(before || 0, score))}`, s);
       const t = el('div', '', box, 'tiles'); tile(Math.round(VR.modes.accuracy(st)) + '%', id === 'tracking' ? 'Time on target' : 'Accuracy', t);
-      if (id !== 'tracking') { const r = VR.modes.avg(st.reacts); tile(st.kills, 'Targets hit', t); tile(Math.max(0, st.shots - st.hits), 'Missed shots', t); tile(st.escaped, 'Escaped', t); tile(r ? r + ' ms' : '-', 'Avg reaction', t); }
+      tile(st.kills, id === 'tracking' ? 'Targets broken' : 'Targets hit', t);
+      if (id !== 'tracking') { const r = VR.modes.avg(st.reacts); tile(Math.max(0, st.shots - st.hits), 'Missed shots', t); tile(st.escaped, 'Escaped', t); tile(r ? r + ' ms' : '-', 'Avg reaction', t); }
       tile(Math.round(st.time) + ' s', 'Time', t);
       const b = el('div', '', box, 'btns'); btn('PLAY AGAIN', () => play(id), b, 'b main wide'); btn('CHANGE MODE', () => show('modes'), b, 'b wide'); btn('HOME', () => show('home'), b, 'b wide');
       const same = VR.cfg.history.filter(r => r.mode === m.name).slice(0, 5);

@@ -63,7 +63,7 @@ VR.game = (() => {
     }
     if (!best) return;
     markT = .12; VR.audio.fx('cut');
-    if (M.active && M.LIST[M.active].track) return VR.audio.fx('hit');
+    if (M.active && M.LIST[M.active].track) return M.damage(best, Infinity);
     M.stats.shots++; M.hit(best);   // swings that hit nothing do not hurt accuracy
   }
   // steps follow the distance walked; landing depends on how fast you fell
@@ -98,7 +98,8 @@ VR.game = (() => {
     if (hits.size) {
       // a shot counts as one hit for accuracy, even if pellets clip several targets
       const before = M.stats.hits;
-      hits.forEach(x => { if (tracking) { markT = .1; VR.audio.fx('hit'); } else M.hit(x); });
+      // tracking: slower guns do more per shot, so every gun breaks a target in about the same time
+      hits.forEach(x => tracking ? M.damage(x, W.def.rate) : M.hit(x));
       if (!tracking) M.stats.hits = before + 1;
       markT = .12;
     }

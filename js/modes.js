@@ -3,7 +3,7 @@ VR.modes = (() => {
   const base = { spreadX:11, minY:1.2, maxY:5.5, nearZ:-10, farZ:-24, speed:1, move:'static' };
   const LIST = {
     flick:    { name:'Flick', info:'Snap to targets at random spots.', count:1, t:{ size:1, color:0x36e0ff, life:2.5 } },
-    tracking: { name:'Tracking', info:'Hold fire and stay on the target.', count:1, track:true, t:{ size:1.4, color:0x2fd39a, move:'random', nearZ:-12, farZ:-18 } },
+    tracking: { name:'Tracking', info:'Hold fire and stay on the target until it breaks.', count:1, track:true, t:{ hp:1, size:1.4, color:0x2fd39a, move:'random', nearZ:-12, farZ:-18 } },
     reaction: { name:'Reaction', info:'Wait, then hit it as soon as it appears.', count:1, delay:[.8,3], t:{ size:1.3, color:0xffcc4d, life:1.5, spreadX:7 } },
     precision:{ name:'Precision', info:'Small, distant targets.', count:2, t:{ size:.4, color:0xff3d9a, nearZ:-18, farZ:-36 } },
     multi:    { name:'Multi-Target', info:'Clear many moving targets, near and far.', count:5, t:{ size:.9, color:0x9b7bff, move:'strafe', spreadX:18, maxY:7, nearZ:-9, farZ:-40 } }
@@ -37,8 +37,7 @@ VR.modes = (() => {
     }
     wait -= dt;
     if (VR.targets.list.length < want && wait <= 0) {
-      const o = Object.assign({}, base, m.t); if (m.track) o.hp = Infinity;
-      VR.targets.spawn(o);
+      VR.targets.spawn(Object.assign({}, base, m.t));
       wait = .15 / VR.cfg.tRate;
     }
   }
@@ -49,6 +48,12 @@ VR.modes = (() => {
     st.score += Math.round(100 / Math.max(.4, t.size) + Math.max(0, 1.5 - t.age) * 80);
     VR.audio.fx('kill'); VR.targets.remove(t, true);
   }
+  // Tracking targets have health in seconds of steady hits. The score comes from time on target, not from kills.
+  function damage(t, amount) {
+    t.hp -= amount;
+    if (t.hp > 1e-6) { VR.orb.hurt(t.mesh, 1 - t.hp / t.maxHp); return VR.audio.fx('hit'); }
+    S.stats.kills++; VR.audio.fx('kill'); VR.targets.remove(t, true);
+  }
   function finish() {
     const st = S.stats, id = S.active;
     if (id && st.time > 1) {
@@ -58,5 +63,5 @@ VR.modes = (() => {
     VR.targets.clear(); S.active = null;
     VR.ui.results();
   }
-  return Object.assign(S, { start, update, hit, finish, accuracy, avg });
+  return Object.assign(S, { start, update, hit, damage, finish, accuracy, avg });
 })();

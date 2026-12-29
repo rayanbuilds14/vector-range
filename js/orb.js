@@ -145,6 +145,8 @@ VR.orb = (() => {
     parts.cross.rotation.z = way * (age * .25 + snap * .55);
     parts.spikes.rotation.z = turn + way * age * .2;
   }
+  // the X grows with damage, from 0 (fresh) to 1 (about to break)
+  const hurt = (root, amount) => root.userData.parts.cross.scale.set(1 + amount, 1 + amount, 1);
   const tick = dt => { time.value = (time.value + dt) % 600; };
-  return { create, animate, tick, wire, chip, CHIPS, pink };
+  return { create, animate, hurt, tick, wire, chip, CHIPS, pink };
 })();

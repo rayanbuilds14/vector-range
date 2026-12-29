@@ -11,7 +11,7 @@ VR.targets = (() => {
     const home = new THREE.Vector3(rnd(-o.spreadX, o.spreadX), rnd(o.minY, o.maxY), rnd(o.farZ, o.nearZ));
     m.position.copy(home); scene.add(m);
     const move = VR.cfg.tMove === 'default' ? o.move : VR.cfg.tMove;
-    const t = { mesh:m, size, home, move, speed:o.speed * VR.cfg.tSpeed, age:0, life:o.life || Infinity, hp:o.hp || 1, phase:rnd(0, 6), vel:new THREE.Vector3(rnd(-1,1), rnd(-.4,.4), rnd(-.3,.3)).normalize(), turn:0 };
+    const t = { mesh:m, size, home, move, speed:o.speed * VR.cfg.tSpeed, age:0, life:o.life || Infinity, hp:o.hp || 1, maxHp:o.hp || 1, phase:rnd(0, 6), vel:new THREE.Vector3(rnd(-1,1), rnd(-.4,.4), rnd(-.3,.3)).normalize(), turn:0 };
     list.push(t); return t;
   }
   function remove(t, burst) {
