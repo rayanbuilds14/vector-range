@@ -4,10 +4,10 @@ VR.defaults = {
   master:.7, music:.3, weapon:.8, effects:.8,
   brightness:1, quality:'high', shadows:'high', scale:1, effectsOn:true,
   duration:60, tSize:1, tSpeed:1, tCount:3, tRate:1, tMove:'default',
-  gun:'rifle', recoil:1,
+  gun:'rifle', recoil:1, mode:'flick',   // mode: last one picked in the menu ('range' = free range)
   keys:{forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',crouch:'ControlLeft',jump:'Space',reload:'KeyR',use:'KeyE',score:'Tab',primary:'Digit1',sidearm:'Digit2',knife:'Digit3',swap:'KeyQ'},
   xh:{color:'#00ff99',length:6,thick:2,outer:.4,dot:false,outline:true,gap:4,opacity:1,moveErr:true,fireErr:true},
-  presets:{}, history:[]
+  presets:{}, history:[], best:{}
 };
 // a saved value is only used if it is the same kind of thing as the default
 VR.fill = (d, s) => {

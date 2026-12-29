@@ -33,7 +33,8 @@ Use **C** to crouch: in a browser, Ctrl+W closes the tab.
     js/targets.js       target spawning and movement
     js/modes.js         training modes and scoring
     js/crosshair.js     crosshair drawing and presets
-    js/ui.js            menus
+    js/ui.js            menus: home, modes, weapons, settings, pause, results
+    img/                weapon pictures for the menus
     js/main.js          input, shooting, game loop
 
 ## Stages
@@ -45,10 +46,15 @@ Use **C** to crouch: in a browser, Ctrl+W closes the tab.
    more music, graphs of your progress
 
 ## Testing checklist
-- [ ] Every menu tab opens
+- [ ] Every screen in the top bar and every settings tab opens
+- [ ] Home shows the selected mode, best score and loadout; PLAY starts that mode
+- [ ] Modes: each card can be selected and started; the choice is remembered after a reload
+- [ ] Walking onto a coloured pad in the free range and pressing E starts its mode
+- [ ] Pause: Resume, Restart and End session work; results show the score, then Play again and Home work
+- [ ] Menus work with Tab, Enter and Esc, and fit a small window
 - [ ] Walk, sprint, crouch (toggle and hold), jump, climb the stairs, ride a platform
 - [ ] Each of the 6 guns fires, reloads, aims down sights and sounds right
-- [ ] Each of the 5 modes starts, scores, ends and appears in Statistics
+- [ ] Each of the 5 modes starts, scores, ends with a results screen and appears in Statistics
 - [ ] Target size, speed, quantity, frequency and movement options take effect
 - [ ] Crosshair changes show in the preview and in game; presets save
 - [ ] Sensitivity, FOV, volume, brightness, shadows and resolution take effect
