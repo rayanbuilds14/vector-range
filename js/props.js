@@ -1,4 +1,4 @@
-// Detailed models for the hall: pillars, shooting benches, containers, stairs, balcony, platforms, roof structure.
+// Detailed models for the hall: pillars, shooting benches, stairs, balcony, roof structure.
 // They are only for looks. Collision uses the plain boxes in arena.js, so sizes here must match those boxes.
 VR.props = (() => {
   const V = (x, y, z) => new THREE.Vector3(x, y, z), M4 = () => new THREE.Matrix4();
@@ -93,56 +93,15 @@ VR.props = (() => {
 
   // ---- models. b = baker, origin already set to the middle of the object at floor level ----
   function pillar(b) {
-    const P = mats.violet, E = mats.violetEdge;
-    b.slab(P, 1.02, 12, 1.02, 0, 6, 0, { edge:E });
-    for (const x of [-1, 1]) for (const z of [-1, 1]) b.slab(P, .26, 12, .26, x * .57, 6, z * .57, { edge:E, bevel:.02 });
-    b.slab(mats.hazard, 1.08, .55, 1.08, 0, 1.35, 0);
-    b.slab(mats.dark, 1.62, .1, 1.62, 0, .05, 0); b.slab(mats.steel, 1.5, .34, 1.5, 0, .27, 0, { bevel:.03 });
-    for (const y of [.27, 3.4, 6.6, 9.8]) {
-      if (y > 1) b.slab(mats.dark, 1.46, .3, 1.46, 0, y, 0, { bevel:.02 });
-      const r = y > 1 ? .735 : .755;
-      for (const s of [-1, 1]) for (const k of [-.5, 0, .5]) { b.bolt(s * r, y, k, 'x', .035); b.bolt(k, y, s * r, 'z', .035); }
-    }
+    b.slab(mats.stone, 1.16, 12, 1.16, 0, 6, 0, { bevel:.05 });
+    for (const [y, h, w] of [[.2, .4, 1.4], [.47, .14, 1.28], [11.5, .3, 1.4], [11.28, .14, 1.28]]) b.slab(mats.slate, w, h, w, 0, y, 0, { bevel:.04 });
+    b.slab(mats.dark, 1.2, .22, 1.2, 0, 3.4, 0, { bevel:.02 }); for (const s of [-1, 1]) for (const k of [-.42, .42]) { b.bolt(s * .61, 3.4, k, 'x', .04); b.bolt(k, 3.4, s * .61, 'z', .04); }
   }
   function bench(b) {
-    b.slab(mats.dark, 3.2, .14, .5, 0, .07, 0);
-    b.slab(mats.blue, 3.3, .86, .54, 0, .57, 0, { edge:mats.blueEdge, bevel:.02 });
-    for (const x of [-1, 1]) for (const z of [-1, 1]) b.slab(mats.dark, .1, 1.02, .1, x * 1.69, .51, z * .29, { bevel:.012 });
-    for (const s of [-1, 1]) {
-      for (const x of [-1.07, 0, 1.07]) {
-        b.slab(mats.blue, .98, .6, .035, x, .55, s * .275, { edge:mats.blueEdge, bevel:.014 });
-        for (const u of [-.43, .43]) for (const v of [-.24, .24]) b.bolt(x + u, .55 + v, s * .297, 'z', .016);
-      }
-      for (let i = 0; i < 5; i++) b.slab(mats.black, .5, .022, .012, 0, .47 + i * .042, s * .296, { bevel:.004, rx:s * .5 });
-      b.slab(mats.cyan, 3.1, .018, .012, 0, 1.012, s * .312, { bevel:.003 });
-    }
-    b.slab(mats.steel, 3.5, .06, .7, 0, 1.06, 0, { bevel:.014 }); b.slab(mats.rubber, 2.5, .016, .5, 0, 1.095, 0, { bevel:.006 });
-    for (const x of [-1.5, 1.5]) for (const z of [-.25, .25]) b.bolt(x, 1.096, z, 'y', .02);
-  }
-  // shipping container with corrugated sides and a locked door
-  function container(b, P, E) {
-    b.slab(P, 2.84, 1.84, 2.84, 0, 1, 0, { edge:E });
-    for (const x of [-1, 1]) for (const z of [-1, 1]) {
-      b.slab(P, .17, 1.9, .17, x * 1.415, 1, z * 1.415, { edge:E, bevel:.02 });
-      for (const y of [.1, 1.9]) b.slab(mats.steel, .22, .2, .22, x * 1.4, y, z * 1.4, { bevel:.02 });
-    }
-    for (const y of [.09, 1.91]) for (const s of [-1, 1]) { b.slab(P, 2.7, .16, .13, 0, y, s * 1.43, { edge:E }); b.slab(P, .13, .16, 2.7, s * 1.43, y, 0, { edge:E }); }
-    for (let i = 0; i < 9; i++) {
-      const k = -1.16 + i * .29;
-      for (const s of [-1, 1]) b.slab(P, .06, 1.62, .15, s * 1.44, 1, k, { edge:E, bevel:.03 });
-      b.slab(P, .15, 1.62, .06, k, 1, -1.44, { edge:E, bevel:.03 }); b.slab(P, .15, .04, 2.6, k, 1.93, 0, { edge:E, bevel:.02 });
-    }
-    // door side
-    b.slab(mats.black, .03, 1.62, .03, 0, 1, 1.425);
-    for (const s of [-1, 1]) {
-      b.slab(P, 1.24, 1.56, .05, s * .65, 1, 1.435, { edge:E, bevel:.018 });
-      for (const x of [.3, .95]) {
-        b.bar(mats.steel, V(s * x, .2, 1.49), V(s * x, 1.8, 1.49), .02, 8);
-        for (const y of [.3, .95, 1.7]) b.slab(mats.dark, .1, .06, .05, s * x, y, 1.47, { bevel:.01 });
-        b.slab(mats.steel, .26, .035, .025, s * (x - .1), .86, 1.51, { bevel:.008 });
-      }
-      for (const y of [.35, 1, 1.65]) b.slab(mats.steel, .1, .13, .06, s * 1.29, y, 1.46, { bevel:.01 });
-    }
+    b.slab(mats.slate, 3.4, .12, .64, 0, .06, 0, { bevel:.02 });
+    b.slab(mats.stone, 3.3, .9, .56, 0, .55, 0, { bevel:.025 });
+    for (const s of [-1, 1]) { b.slab(mats.dark, 3.32, .035, .02, 0, .985, s * .285, { bevel:.004 }); b.slab(mats.cyan, 3.1, .014, .012, 0, .985, s * .297, { bevel:.003 }); }
+    b.slab(mats.slate, 3.5, .1, .7, 0, 1.05, 0, { bevel:.022 }); b.slab(mats.rubber, 2.5, .012, .5, 0, 1.103, 0, { bevel:.005 });
   }
   function rail(b, pts, posts = true) {
     for (const [h, r] of [[1.05, .032], [.55, .02]]) for (let i = 0; i + 1 < pts.length; i++) b.bar(mats.yellow, pts[i].clone().add(V(0, h, 0)), pts[i + 1].clone().add(V(0, h, 0)), r, 10);
@@ -151,33 +110,16 @@ VR.props = (() => {
   function stairs(b) {
     for (let i = 0; i < 6; i++) {
       const h = (i + 1) * .4, z = 20 - i * 1.2;
-      b.slab(mats.blue, 4.96, h - .05, 1.2, 27, (h - .05) / 2, z, { edge:mats.blueEdge, bevel:.012 });
-      b.slab(mats.tread, 5, .05, 1.24, 27, h - .025, z, { bevel:.01 }); b.slab(mats.hazard, 4.9, .012, .09, 27, h + .001, z + .55, { bevel:.004 });
-      b.slab(mats.black, 4.6, .16, .02, 27, h - .2, z + .605, { bevel:.006 });
+      b.slab(mats.stone, 4.96, h - .06, 1.2, 27, (h - .06) / 2, z, { bevel:.012 }); b.slab(mats.slate, 5.06, .07, 1.25, 27, h - .035, z, { bevel:.018 });
     }
     for (const x of [24.6, 29.4]) rail(b, [0, 1, 2, 3, 4, 5].map(i => V(x, (i + 1) * .4, 20 - i * 1.2)));
   }
   function balcony(b) {
-    b.slab(mats.violet, 8, .24, 9, 27, 2.24, 9.4, { edge:mats.violetEdge, bevel:.02 }); b.slab(mats.tread, 7.9, .05, 8.9, 27, 2.375, 9.4, { bevel:.01 });
+    b.slab(mats.stone, 8, .22, 9, 27, 2.22, 9.4, { bevel:.02 }); b.slab(mats.slate, 8.06, .08, 9.06, 27, 2.36, 9.4, { bevel:.02 });
     for (const z of [5.4, 8, 10.8, 13.4]) { b.slab(mats.dark, 8, .2, .1, 27, 2.03, z); b.slab(mats.dark, 8, .03, .26, 27, 1.93, z, { bevel:.006 }); }
-    b.slab(mats.hazard, .03, .14, 8.9, 22.99, 2.24, 9.4, { bevel:.008 });
     rail(b, [13.75, 11.5, 9.3, 7.1, 5].map(z => V(23.1, 2.4, z))); rail(b, [23.1, 25.7, 28.3, 30.8].map(x => V(x, 2.4, 5))); rail(b, [23.1, 24.4].map(x => V(x, 2.4, 13.75))); rail(b, [29.6, 30.8].map(x => V(x, 2.4, 13.75)));
     for (const z of [5, 13.75]) b.bar(mats.steel, V(23.1, 3.4, z), V(23.1, 12, z), .025, 8);
   }
-  // moving platform, built around its own centre and attached to the collision box
-  function platform(mesh) {
-    const b = baker();
-    b.slab(mats.dark, 4.84, .2, 2.84, 0, -.02, 0, { bevel:.03 }); b.slab(mats.tread, 4.7, .05, 2.7, 0, .175, 0, { bevel:.01 });
-    for (const s of [-1, 1]) { b.slab(mats.hazard, 5, .3, .12, 0, .05, s * 1.44, { bevel:.02 }); b.slab(mats.hazard, .12, .3, 2.76, s * 2.44, .05, 0, { bevel:.02 }); b.slab(mats.cyan, 4.6, .03, .015, 0, -.14, s * 1.49, { bevel:.004 }); }
-    for (const x of [-1.7, 1.7]) for (const z of [-.8, .8]) { b.add(mats.steel, new THREE.CylinderGeometry(.3, .22, .2, 18), x, -.2, z); b.add(mats.cyan, new THREE.CylinderGeometry(.17, .17, .02, 18), x, -.305, z); }
-    b.finish(mesh, true);
-  }
-  function pad(b, x, z, glow) {
-    b.slab(mats.dark, 2.7, .08, 2.7, x, .04, z, { bevel:.03 }); b.slab(mats.tread, 2, .04, 2, x, .085, z, { bevel:.01 });
-    for (const s of [-1, 1]) { b.slab(glow, 2.4, .05, .16, x, .085, z + s * 1.12, { bevel:.01 }); b.slab(glow, .16, .05, 2.08, x + s * 1.12, .085, z, { bevel:.01 }); for (const k of [-1, 1]) b.bolt(x + s * 1.27, .082, z + k * 1.27, 'y', .03); }
-    b.add(glow, new THREE.TorusGeometry(.62, .035, 6, 40), x, .105, z, Math.PI / 2);
-  }
-
   // ---- roof and walls ----
   function truss(b, z) {
     const top = 11.86, low = 11.02;
@@ -205,8 +147,8 @@ VR.props = (() => {
       const w = s * 31.2;
       b.bar(mats.red, V(w, 9.7, -51), V(w, 9.7, 31), .085, 14, true); b.bar(mats.steel, V(w + s * .05, 9.4, -51), V(w + s * .05, 9.4, 31), .05, 10, true); b.bar(mats.steel, V(w + s * .05, 9.22, -51), V(w + s * .05, 9.22, 31), .05, 10, true);
       for (let z = -49; z <= 30; z += 3.5) { b.slab(mats.dark, .14, .75, .07, s * 31.42, 9.47, z, { bevel:.01 }); b.bar(mats.steel, V(w, 9.7, z - .06), V(w, 9.7, z + .06), .105, 14); }
-      // kick plate and the channel that holds the neon strip
-      b.slab(mats.dark, .07, .55, 83, s * 31.46, .275, -10, { bevel:.02 }); b.slab(mats.steel, .1, .05, 83, s * 31.45, .57, -10, { bevel:.012 });
+      // stone plinth and the channel that holds the neon strip
+      b.slab(mats.stone, .14, .96, 83, s * 31.44, .48, -10, { bevel:.03 }); b.slab(mats.slate, .2, .09, 83, s * 31.42, 1, -10, { bevel:.025 });
       for (const k of [-1, 1]) b.slab(mats.dark, .16, .07, 82.2, s * 31.4, 4 + k * .17, -10, { bevel:.012 });
       // switch boxes with conduits
       for (const z of [-35.5, -1.5, 15.5]) {
@@ -222,28 +164,22 @@ VR.props = (() => {
     for (const y of [.42, 4.62]) b.slab(mats.steel, 57.6, .14, .22, 0, y, -51.4, { bevel:.02 });
     // louvred vents high on both end walls
     for (const [z, s] of [[-51.42, 1], [31.42, -1]]) for (const x of [-22, 22]) {
-      b.slab(mats.dark, 3.2, 1.7, .14, x, 7, z, { bevel:.02 }); for (let i = 0; i < 9; i++) b.slab(mats.duct, 2.9, .14, .03, x, 6.38 + i * .155, z + s * .09, { bevel:.006, rx:s * .6 });
+      b.slab(mats.dark, 3.2, 1.7, .14, x, 7, z, { bevel:.02 }); for (let i = 0; i < 9; i++) b.slab(mats.dark, 2.9, .14, .03, x, 6.38 + i * .155, z + s * .09, { bevel:.006, rx:s * .6 });
     }
-    b.slab(mats.dark, 57, .5, .07, 0, .28, 31.46, { bevel:.02 });
+    b.slab(mats.stone, 62, .96, .14, 0, .48, 31.44, { bevel:.03 }); b.slab(mats.slate, 62, .09, .2, 0, 1, 31.42, { bevel:.025 });
   }
 
   function build(scene, m, arena) {
     mats = m;
     const b = baker(), roof = baker();
     for (const [x, z] of arena.pillars) { b.origin(x, 0, z); pillar(b); contact(scene, x, z, 1.7, 1.7); }
-    arena.benches.forEach((x, i) => { b.origin(x, 0, 0); bench(b); contact(scene, x, 0, 3.5, .7); decal(scene, stencil(String(i + 1), '#e8edf5', 160, 160), .34, .34, x - 1.07, .56, .296, { wall:0 }); });
-    arena.crates.forEach(([x, z, kind, turn, tag]) => {
-      b.origin(x, 0, z, turn); container(b, mats[kind], mats[kind + 'Edge']); contact(scene, x, z, 3, 3);
-      for (const a of [turn + Math.PI / 2, turn - Math.PI / 2]) decal(scene, stencil(tag, '#f2f0e8'), 1.5, .47, x + Math.sin(a) * 1.476, 1.3, z + Math.cos(a) * 1.476, { wall:a });
-    });
+    arena.benches.forEach((x, i) => { b.origin(x, 0, 0); bench(b); contact(scene, x, 0, 3.5, .7); decal(scene, stencil(String(i + 1), '#e8edf5', 160, 160), .34, .34, x - 1.07, .56, .288, { wall:0 }); });
     b.origin(); stairs(b); balcony(b); contact(scene, 27, 17, 5, 7.2);
-    arena.pads.forEach(p => { pad(b, p.x, p.z, p.glow); contact(scene, p.x, p.z, 2.7, 2.7); });
     arena.trusses.forEach(z => truss(b, z)); arena.lamps.forEach(z => lamp(roof, z)); services(roof);
     b.finish(scene, true); roof.finish(scene, false);
-    arena.platforms.forEach(p => platform(p.mesh));
     // painted range distances, measured from the shooting benches
     for (const [z, n] of [[-10, 10], [-22, 22], [-36, 36]]) for (const x of [-22.5, 22.5]) decal(scene, stencil(n + ' M', '#d8dde6'), 3.4, 1.06, x, .008, z);
     for (const x of [-12, -6, 0, 6, 12]) decal(scene, stencil('▮▮▮▮▮▮▮▮', '#c9ced8', 1024, 64), 44, .1, x, .007, -25).rotation.z = Math.PI / 2;
   }
-  return { build };
+  return { build, baker, decal, stencil };
 })();

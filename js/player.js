@@ -1,9 +1,10 @@
 // First-person movement with acceleration, gravity and box collision.
 VR.player = (() => {
   const pos = new THREE.Vector3(0, 0, 6), vel = new THREE.Vector3();
-  const s = { pos, vel, yaw:0, pitch:0, height:1.7, onGround:true, down:{}, sprint:false, crouch:false, low:false, ride:null };
+  const s = { pos, vel, yaw:0, pitch:0, height:1.7, onGround:true, down:{}, sprint:false, crouch:false, low:false };
   const R = .4;
-  function reset() { pos.set(0, 0, 6); vel.set(0,0,0); s.yaw = 0; s.pitch = 0; s.ride = null; }
+  // at = another place to start: { x, y, z, yaw }
+  function reset(at) { if (at) pos.set(at.x, at.y, at.z); else pos.set(0, 0, 6); vel.set(0,0,0); s.yaw = at ? at.yaw : 0; s.pitch = 0; }
   // touching is not overlapping: without the small margin, rounding errors push the player along the whole wall
   const EPS = 1e-6;
   function overlaps(b, h) {
@@ -17,7 +18,7 @@ VR.player = (() => {
       const c = b.mesh.position[axis], e = b.half[axis];
       const top = b.mesh.position.y + b.half.y;
       if (axis === 'y') {
-        if (amt <= 0) { pos.y = top; s.onGround = true; s.ride = b.mesh; } else pos.y = b.mesh.position.y - b.half.y - h;
+        if (amt <= 0) { pos.y = top; s.onGround = true; } else pos.y = b.mesh.position.y - b.half.y - h;
         vel.y = 0;
       } else if (s.onGround && top - pos.y <= .45) pos.y = top;       // step up stairs
       else { pos[axis] = c + (pos[axis] > c ? 1 : -1) * (e + R); vel[axis] = 0; }
@@ -48,9 +49,8 @@ VR.player = (() => {
     vel.x += (tx - vel.x) * a; vel.z += (tz - vel.z) * a;
     if (k.jump && s.onGround) { vel.y = 6.5; s.onGround = false; VR.audio.fx('jump'); }
     vel.y -= 18 * dt;
-    if (s.onGround && s.ride) { const p = VR.arena.platforms.find(p => p.mesh === s.ride); if (p) pos.x += p.dx; }
     moveAxis('x', vel.x * dt, h); moveAxis('z', vel.z * dt, h);
-    s.onGround = false; s.ride = null; moveAxis('y', (vel.y + 9 * dt) * dt, h);   // average speed of this frame
+    s.onGround = false; moveAxis('y', (vel.y + 9 * dt) * dt, h);   // average speed of this frame
   }
   return Object.assign(s, { update, reset, press });
 })();

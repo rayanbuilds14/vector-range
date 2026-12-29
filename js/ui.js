@@ -18,20 +18,31 @@ VR.ui = (() => {
   const tile = (value, label, parent, color) => { const t = el('div', `<b>${value}</b>${label}`, parent, 'tile'); if (color) t.style.setProperty('--c', color); };
   function changed() { VR.save(); VR.audio.volumes(); VR.game.applySettings(); const p = $('preview'); if (p) VR.crosshair.draw(p, 0); }
   const percent = v => Math.round(v * 100) + '%', seconds = v => v + ' s', times = v => v + '×';
-  function row(parent, label, obj, key, kind, a, b, step, show = v => v) {
+  function row(parent, label, obj, key, kind, a, b, step, show = v => v, typed) {
     const r = el('label', `<span>${label}</span>`, parent, 'row'), box = el('span', '', r, 'ctl'); let i, out;
     if (kind === 'select') { i = el('select', '', box); for (const v of a) i.add(new Option(v[0].toUpperCase() + v.slice(1), v)); i.value = obj[key]; }
     else {
       i = document.createElement('input'); i.type = kind;
-      if (kind === 'range') { i.min = a; i.max = b; i.step = step; out = document.createElement('output'); out.textContent = show(obj[key]); }
+      if (kind === 'range') { i.min = a; i.max = b; i.step = step; out = document.createElement(typed ? 'input' : 'output'); if (typed) typeIn(out, i, label, obj, key, typed); else out.textContent = show(obj[key]); }
       if (kind === 'checkbox') i.checked = obj[key]; else i.value = obj[key];
       box.append(i); if (out) box.append(out);
     }
-    i.oninput = () => { obj[key] = kind === 'checkbox' ? i.checked : kind === 'range' ? +i.value : i.value; if (out) out.textContent = show(obj[key]); changed(); };
+    i.oninput = () => { obj[key] = kind === 'checkbox' ? i.checked : kind === 'range' ? +i.value : i.value; if (typed) out.value = obj[key]; else if (out) out.textContent = show(obj[key]); changed(); };
+  }
+  // number box beside a slider: takes exact values, also outside the slider's own range
+  function typeIn(box, slider, label, obj, key, [min, max]) {
+    box.type = 'text'; box.inputMode = 'decimal'; box.className = 'num'; box.maxLength = 6; box.value = obj[key]; box.setAttribute('aria-label', label + ', type a number');
+    box.onfocus = () => box.select();
+    box.onkeydown = e => { if (e.key === 'Enter') box.blur(); };
+    box.onchange = () => {
+      const v = parseFloat(box.value.replace(',', '.'));
+      if (v > 0) { obj[key] = Math.round(Math.min(max, Math.max(min, v)) * 1000) / 1000; slider.value = obj[key]; changed(); }
+      box.value = obj[key];
+    };
   }
 
   // ---- keys ----
-  const ACTIONS = { forward:'Move forward', back:'Move back', left:'Move left', right:'Move right', sprint:'Sprint', crouch:'Crouch', jump:'Jump', reload:'Reload', use:'Start mode on a pad', score:'Scoreboard', primary:'Main weapon', sidearm:'Sidearm', knife:'Knife', swap:'Last weapon' };
+  const ACTIONS = { forward:'Move forward', back:'Move back', left:'Move left', right:'Move right', sprint:'Sprint', crouch:'Crouch', jump:'Jump', reload:'Reload', score:'Scoreboard', primary:'Main weapon', sidearm:'Sidearm', knife:'Knife', swap:'Last weapon' };
   const keyName = a => VR.cfg.keys[a].replace(/^(Digit|Key)/, '').replace(/^(Shift|Control|Alt|Meta)(Left|Right)$/, (_, k, side) => side + ' ' + (k === 'Control' ? 'Ctrl' : k)).replace(/^Arrow(.+)/, '$1 arrow');
 
   // ---- game modes ----
@@ -44,9 +55,10 @@ VR.ui = (() => {
     tracking: { trains:'smooth aim on a moving target', art:line('M20 62C60 10 90 10 120 48S190 88 222 34', 'stroke-dasharray="3 6" opacity=".7"') + dot(120, 48, 13) + cross(120, 48) },
     reaction: { trains:'reaction time', art:line('M14 50H88L98 22L112 78L122 50H150') + dot(182, 50, 14) + '<circle cx="182" cy="50" r="27" fill="none" stroke="currentColor" opacity=".3"/><circle cx="182" cy="50" r="36" fill="none" stroke="currentColor" opacity=".15"/>' },
     precision:{ trains:'small, careful corrections', art:'<circle cx="120" cy="50" r="38" fill="none" stroke="currentColor" opacity=".35"/><circle cx="120" cy="50" r="22" fill="none" stroke="currentColor" opacity=".6"/>' + line('M64 50h42M134 50h42M120 4v32M120 64v32', 'opacity=".5"') + '<circle cx="120" cy="50" r="4" fill="currentColor"/>' + dot(206, 30, 3, .6) },
-    multi:    { trains:'target switching and awareness', art:dot(40, 62, 13) + dot(88, 30, 8, .75) + dot(128, 66, 10, .9) + dot(170, 32, 6, .6) + dot(208, 58, 11) + line('M56 57L78 36M97 36L118 58M139 60L163 37M177 37L194 51', 'opacity=".4"') }
+    multi:    { trains:'target switching and awareness', art:dot(40, 62, 13) + dot(88, 30, 8, .75) + dot(128, 66, 10, .9) + dot(170, 32, 6, .6) + dot(208, 58, 11) + line('M56 57L78 36M97 36L118 58M139 60L163 37M177 37L194 51', 'opacity=".4"') },
+    npc:      { trains:'headshots on robots that walk and crouch', art:'<path d="M72 100C74 76 92 70 108 67V58H132V67C148 70 166 76 168 100Z" fill="currentColor" opacity=".35"/><circle cx="120" cy="40" r="21" fill="currentColor" opacity=".75"/><path d="M97 38A23 23 0 0 1 143 38Z" fill="currentColor"/>' + cross(120, 42) }
   };
-  const RANGE = { name:'Free Range', info:'No timer and no score. Warm up, try guns, or walk onto a coloured pad to start its mode.', trains:'anything you like, at your own pace',
+  const RANGE = { name:'Free Range', info:'No timer and no score. Warm up, move around and try guns.', trains:'anything you like, at your own pace',
     art:line('M10 92L96 40M230 92L144 40M75 92L108 40M165 92L132 40M96 40H144M66 58H174M36 76H204', 'opacity=".5"') + dot(104, 26, 5, .7) + dot(140, 20, 5, .7) + dot(122, 30, 7) };
   const modeIds = () => [...Object.keys(VR.modes.LIST), 'range'];
   function info(id) {
@@ -88,21 +100,22 @@ VR.ui = (() => {
       el('p', `Esc also resumes. You can change weapons, crosshair and settings from the bar above and come back.${M.active ? ' End session shows your results.' : ''}`, box, 'note');
     },
     modes() {
-      const box = el('div', '', page, 'wrap'); heading('GAME MODES', 'Pick what you want to train, then press start.', box);
+      const box = el('div', '', page, 'wrap'); heading('GAME MODES', 'Pick what you want to train, or teleport straight there.', box);
       const g = el('div', '', box, 'modes'), cards = {};
       const bar = el('div', '', page, 'startbar'), who = el('div', '', bar, 'who');
-      btn('SESSION OPTIONS', () => { tab = 'training'; show('settings'); }, bar); const go = btn('START', () => play(chosen()), bar, 'b main wide');
+      btn('SESSION OPTIONS', () => { tab = 'training'; show('settings'); }, bar); const go = btn('', () => play(chosen()), bar, 'b main wide');
+      const teleport = id => 'TELEPORT TO ' + info(id).name.toUpperCase();
       const mark = () => {
         const id = chosen(), m = info(id);
         for (const k in cards) { cards[k].classList.toggle('on', k === id); cards[k].setAttribute('aria-pressed', k === id); }
         who.innerHTML = `<b>${m.name}</b><small>${id === 'range' ? 'No time limit' : VR.cfg.duration + ' second session'}${VR.game.paused ? ' · replaces the paused session without saving it' : ''}</small>`;
-        go.textContent = id === 'range' ? 'ENTER RANGE' : 'START';
+        go.textContent = teleport(id);
       };
       for (const id of modeIds()) {
-        const m = info(id);
+        const m = info(id), cell = el('div', '', g, 'cell');
         cards[id] = btn(`<svg viewBox="0 0 240 100" aria-hidden="true">${m.art}</svg><span class="tick">SELECTED</span><span class="in"><span class="name">${m.name}</span><span>${m.info}</span><span class="trains"><b>Trains</b> ${m.trains}</span><span class="best"><span>Best score</span><b>${bestText(id)}</b></span></span>`,
-          () => { VR.cfg.mode = id; VR.save(); mark(); }, g, 'mode');
-        cards[id].style.setProperty('--c', m.color);
+          () => { VR.cfg.mode = id; VR.save(); mark(); }, cell, 'mode');
+        btn(teleport(id), () => { VR.cfg.mode = id; VR.save(); play(id); }, cell, 'tele'); cell.style.setProperty('--c', m.color);
       }
       mark();
     },
@@ -129,6 +142,18 @@ VR.ui = (() => {
       el('div', table(h), panel('RECENT SESSIONS', box), 'scroll');
       if (h.length || Object.keys(VR.cfg.best).length) sureBtn('CLEAR STATISTICS', () => { VR.cfg.history = []; VR.cfg.best = {}; VR.save(); show('stats'); }, el('div', '', box, 'btns foot'));
     },
+    credits() {
+      const box = el('div', '', page, 'wrap'); heading('CREDITS', 'Thank you to everyone whose work is in this game.', box);
+      for (const g of VR.credits) {
+        const p = panel(g.title, box);
+        for (const i of g.items) {
+          const r = el('div', '', p, 'row'), name = el('span', '', r); if (!i.url) { el(i.bold ? 'b' : 'span', i.what, name); continue; }
+          const a = el('a', i.what, name); a.href = i.url; a.target = '_blank'; a.rel = 'noopener';
+          el('span', ` by ${i.who}`, name); el('span', i.licence, r, 'licence');
+        }
+        if (!g.items.length) el('p', g.empty, p, 'note');
+      }
+    },
     settings() {
       const box = el('div', '', page, 'wrap'); heading('SETTINGS', 'Changes are saved right away.', box);
       const t = el('div', '', box, 'tabs');
@@ -145,9 +170,9 @@ VR.ui = (() => {
       const s = el('div', `<b>${score.toLocaleString('en-US')}</b>`, box, 'score');
       if (!saved) el('span', 'Too short to save', s); else if (score > 0 && (before == null || score > before)) { el('span', 'NEW BEST', s, 'new'); if (before != null) el('span', `Previous best ${points(before)}`, s); } else el('span', `Best score ${points(Math.max(before || 0, score))}`, s);
       const t = el('div', '', box, 'tiles'); tile(Math.round(VR.modes.accuracy(st)) + '%', id === 'tracking' ? 'Time on target' : 'Accuracy', t);
-      tile(st.kills, id === 'tracking' ? 'Targets broken' : 'Targets hit', t);
+      tile(st.kills, id === 'tracking' ? 'Targets broken' : id === 'npc' ? 'NPCs dropped' : 'Targets hit', t);
       if (id === 'tracking') tile((st.longest || 0).toFixed(1) + ' s', 'Longest streak', t);
-      else { const r = VR.modes.avg(st.reacts); tile(Math.max(0, st.shots - st.hits), 'Missed shots', t); tile(st.escaped, 'Escaped', t); tile(r ? r + ' ms' : '-', 'Avg reaction', t); }
+      else { const r = VR.modes.avg(st.reacts); tile(Math.max(0, st.shots - st.hits), 'Missed shots', t); id === 'npc' ? tile(st.heads, 'Headshots', t) : tile(st.escaped, 'Escaped', t); tile(r ? r + ' ms' : '-', 'Avg reaction', t); }
       tile(Math.round(st.time) + ' s', 'Time', t);
       const b = el('div', '', box, 'btns'); btn('PLAY AGAIN', () => play(id), b, 'b main wide'); btn('CHANGE MODE', () => show('modes'), b, 'b wide'); btn('HOME', () => show('home'), b, 'b wide');
       const same = VR.cfg.history.filter(r => r.mode === m.name).slice(0, 5);
@@ -172,7 +197,10 @@ VR.ui = (() => {
   const TABS = {
     controls(box) {
       const c = VR.cfg, two = el('div', '', box, 'two'), left = panel('MOUSE AND MOVEMENT', two), right = panel('KEY BINDINGS', two);
-      row(left, 'Mouse sensitivity', c, 'sens', 'range', .1, 4, .05); row(left, 'Sprint', c, 'sprintMode', 'select', ['hold','toggle']); row(left, 'Crouch', c, 'crouchMode', 'select', ['hold','toggle']); row(left, 'Aim / scope (right click)', c, 'aimMode', 'select', ['toggle','hold']);
+      row(left, 'Mouse sensitivity', c, 'sens', 'range', .1, 4, .05, undefined, [.01, 20]);
+      row(left, 'Aim down sights sensitivity', c, 'adsSens', 'range', .1, 3, .05, undefined, [.01, 10]); row(left, 'Scope sensitivity (sniper)', c, 'scopeSens', 'range', .1, 3, .05, undefined, [.01, 10]);
+      row(left, 'Sprint', c, 'sprintMode', 'select', ['hold','toggle']); row(left, 'Crouch', c, 'crouchMode', 'select', ['hold','toggle']); row(left, 'Aim / scope (right click)', c, 'aimMode', 'select', ['toggle','hold']);
+      el('p', 'The aim and scope settings multiply your mouse sensitivity while you aim, so 1 is the normal feel. Drag a slider, or click its number and type your own.', left, 'note');
       el('p', 'C also crouches. Fire and aim are the left and right mouse buttons. Esc pauses.', left, 'note');
       el('p', 'To change a key, click it and press the new one. Esc cancels. If the key is already used, the two swap.', left, 'note');
       for (const a in c.keys) {
@@ -184,9 +212,19 @@ VR.ui = (() => {
     video(box) {
       const c = VR.cfg, p = panel('VIDEO', el('div', '', box, 'narrow'));
       row(p, 'Field of view', c, 'fov', 'range', 60, 110, 1, v => v + '°'); row(p, 'Brightness', c, 'brightness', 'range', .5, 1.8, .1, percent);
-      row(p, 'Quality', c, 'quality', 'select', ['low','medium','high']); row(p, 'Shadows', c, 'shadows', 'select', ['off','low','high']);
-      row(p, 'Resolution scale', c, 'scale', 'range', .5, 1, .05, percent); row(p, 'Visual effects', c, 'effectsOn', 'checkbox');
-      el('p', 'If the game stutters, set quality to low and turn shadows off.', p, 'note');
+    },
+    graphics(box) {
+      const c = VR.cfg, two = el('div', '', box, 'two'), p = panel('GRAPHICS QUALITY', two), q = panel('EFFECTS', two), marks = {};
+      const line = el('div', '', p, 'btns presets');
+      for (const k in VR.graphics) marks[k] = btn(k.toUpperCase(), () => { Object.assign(c, VR.graphics[k]); changed(); show('settings'); }, line);
+      const mark = () => { for (const k in marks) { const on = Object.keys(VR.graphics[k]).every(n => c[n] === VR.graphics[k][n]); marks[k].classList.toggle('on', on); marks[k].setAttribute('aria-pressed', on); } };
+      row(p, 'Sharpness', c, 'quality', 'select', ['low','medium','high']); row(p, 'Resolution scale', c, 'scale', 'range', .5, 1, .05, percent);
+      row(p, 'Shadows', c, 'shadows', 'select', ['off','low','high']);
+      row(q, 'PBR textures', c, 'pbr', 'checkbox'); row(q, 'Bloom (glow around lights)', c, 'glow', 'checkbox'); row(q, 'Reflections on floor and guns (need PBR)', c, 'reflect', 'checkbox');
+      row(q, 'Light beams', c, 'beams', 'checkbox'); row(q, 'Raised bricks and rubble', c, 'detail', 'checkbox'); row(q, 'Muzzle flash and sparks', c, 'effectsOn', 'checkbox');
+      el('p', 'Low, medium and high set everything below and beside them, except the resolution scale and the muzzle flash. You can still change each one on its own.', p, 'note');
+      el('p', 'If the game feels slow, pick a lower quality. Turning PBR textures off makes the hall look flat but runs the fastest.', p, 'note');
+      box.addEventListener('input', mark); box.addEventListener('change', mark); mark();
     },
     audio(box) {
       const p = panel('VOLUME', el('div', '', box, 'narrow'));
@@ -206,7 +244,7 @@ VR.ui = (() => {
   }
 
   // ---- navigation ----
-  const TITLES = { home:'HOME', modes:'MODES', weapons:'WEAPONS', crosshair:'CROSSHAIR', stats:'STATISTICS', settings:'SETTINGS' };
+  const TITLES = { home:'HOME', modes:'MODES', weapons:'WEAPONS', crosshair:'CROSSHAIR', stats:'STATISTICS', settings:'SETTINGS', credits:'CREDITS' };
   const focusable = () => [...page.querySelectorAll('button,input,select')];
   function show(name) {
     // the game loop asks for 'play': the pause screen during a session, otherwise home

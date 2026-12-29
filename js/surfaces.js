@@ -1,4 +1,4 @@
-// Metal PBR surfaces for the hall: base colour, normal, roughness and metalness maps plus hall reflections.
+// PBR surfaces for the hall, stone and painted metal: base colour, normal, roughness and metalness maps plus hall reflections.
 // Maps are generated in code, so they also work when index.html is opened directly via file://.
 VR.surfaces = (() => {
   let S = 1024, noise;
@@ -74,17 +74,21 @@ VR.surfaces = (() => {
   // Fine grain close up, from its own small-scale normal map.
   const normalWithGrain = () => THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale; mapN.xy += (texture2D(detailN, vUv * grainScale).xy * 2. - 1.) * grainPower;');
   // Hall walls, floor and roof: large stains, polished and dull patches from the aoMap (r shadow, g stain, b gloss).
-  function weather(shader) {
+  // Walls also keep patches of old plaster on top of the bricks.
+  function weather(shader, plaster) {
     shader.uniforms.detailN = { value:detailMap }; shader.uniforms.grainScale = { value:9 }; shader.uniforms.grainPower = { value:.16 };
-    let f = 'uniform sampler2D detailN; uniform float grainScale, grainPower;\nvec3 big;\n' + shader.fragmentShader;
+    let f = 'uniform sampler2D detailN; uniform float grainScale, grainPower;\nvec3 big; float coat = 0., rim = 0.;\n' + shader.fragmentShader;
     f = include(f, 'map_fragment', `#include <map_fragment>
       big = texture2D(aoMap, vUv2).rgb;
-      diffuseColor.rgb *= mix(vec3(1.), vec3(.46, .42, .37), big.g * .75) * (.86 + big.b * .28);`);
+      diffuseColor.rgb *= mix(vec3(1.), vec3(.46, .42, .37), big.g * .75) * (.86 + big.b * .28);${plaster ? `
+      float cover = texture2D(aoMap, vUv2 * vec2(5., 1.4) + .37).b + (texture2D(detailN, vUv * .9).x - .5) * .2 + (texture2D(detailN, vUv * 3.1).y - .5) * .05;
+      coat = smoothstep(.69, .72, cover); rim = smoothstep(.62, .69, cover) * (1. - coat);
+      diffuseColor.rgb = mix(diffuseColor.rgb * (1. - rim * .45), vec3(.30, .285, .255) * (.72 + big.r * .3 + (cover - .69) * .5), coat);` : ''}`);
     f = include(f, 'roughnessmap_fragment', `#include <roughnessmap_fragment>
-      roughnessFactor = clamp(roughnessFactor + (.5 - big.b) * .34 + big.g * .16, .08, 1.);`);
+      roughnessFactor = clamp(roughnessFactor + (.5 - big.b) * .34 + big.g * .16, .08, 1.);${plaster ? ' roughnessFactor = mix(roughnessFactor, .58, coat);' : ''}`);
     f = include(f, 'metalnessmap_fragment', `#include <metalnessmap_fragment>
       metalnessFactor *= 1. - big.g * .45;`);
-    shader.fragmentShader = include(f, 'normal_fragment_maps', normalWithGrain());
+    shader.fragmentShader = include(f, 'normal_fragment_maps', normalWithGrain().replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1. - coat * .88);'));
   }
   // Layered finish: bare metal, then primer, then paint, then dirt. wearMap: r = how well the paint holds, g = dirt.
   // o.worn = how much paint is gone (0 none, .5 most, 2 all of it).
@@ -124,71 +128,55 @@ VR.surfaces = (() => {
       p.rough = clamp(.5 + (n - .5) * .24); p.metal = 0;
     });
   }
-  function stripes() {
-    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 512; g.fillStyle = '#e0a91c'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#1b1c20';
-    for (let i = -8; i < 16; i += 2) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64 + 64, 0); g.lineTo(i * 64 + 576, 512); g.lineTo(i * 64 + 512, 512); g.fill(); }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return t;
+  function timber(upright) {
+    const fine = makeNoise(3, 180, 3), broad = makeNoise(2, 14, 4);
+    return build(1.5, (u, v, i, p) => {
+      const j = upright ? (i % S) * S + (i / S | 0) : i, f = fine[j], b = broad[j], ring = Math.abs(Math.sin(b * 7 * Math.PI)), t = .56 + (b - .5) * .13 + (f - .5) * .2 - (1 - ring) ** 4 * .07, dirt = smooth(.6, .95, noise[i]) * .16;
+      p.h = (f - .5) * .9 + ring * .25; p.r = t * .84 - dirt; p.g = t * .65 - dirt; p.b = t * .46 - dirt * .8; p.rough = clamp(.74 + (f - .5) * .3 + dirt); p.metal = 0;
+    });
   }
   const tint = (p, v, r, g, b) => { p.r = v * r; p.g = v * g; p.b = v * b; };
 
-  // 4 m tile: tall bolted steel panels, 2 m x 4 m, with vertical brushing.
-  function wall(brush, scratch) {
-    const tone = [-.3, .3];
-    return build(4, (u, v, i, p) => {
-      const uu = u * 2, col = uu | 0;
-      const px = (uu - col) * 2, py = v * 4;                       // metres inside the panel
-      const ex = Math.min(px, 2 - px), ey = Math.min(py, 4 - py), edge = Math.min(ex, ey);
-      const seam = 1 - smooth(.008, .02, edge), n = noise[i], sc = scratch[i], br = brush[i];
-      // bolts sit 9 cm in from the edges, about every 60 cm
-      const off = (q, len) => { const gap = (len - .18) / Math.round((len - .18) / .6); return Math.abs(((q - .09) / gap + .5) % 1 - .5) * gap; };
-      const dBolt = Math.min(Math.hypot(off(px, 2), ey - .09), Math.hypot(off(py, 4), ex - .09));
-      const bolt = 1 - smooth(.019, .025, dBolt), ring = (1 - smooth(.028, .05, dBolt)) * (1 - bolt);
-      const grime = clamp(smooth(.16, 0, edge) * (.3 + n * .9) * .75 + ring * .6 + smooth(.55, 1, n) * .14);
-      // rust runs down from the top bolts and out of the seams
-      const run = Math.max((1 - smooth(.012, .045, off(px, 2))) * smooth(1.5, .1, py) * (py > .09 ? 1 : 0), smooth(.05, .012, ex) * .8), rust = clamp(run * smooth(.42, .8, n + (br - .5) * .3) * .9 + ring * smooth(.5, .7, n) * .7);
-      p.h = -6 * seam + bolt * 5 + (n - .5) * 1.4 + (br - .5) * .16 - sc * .25;
-      tint(p, (.66 + tone[col] * .11 + (br - .5) * .1 + sc * .12 + bolt * .06) * (1 - grime * .42) * (1 - seam * .75), .97, 1, 1.04);
-      p.r += (.36 - p.r) * rust; p.g += (.2 - p.g) * rust; p.b += (.12 - p.b) * rust;
-      p.rough = clamp(rust * .4 + .36 + (n - .5) * .2 + (br - .5) * .16 + tone[col] * .1 + grime * .32 + seam * .3 - sc * .08, .16, .95);
-      p.metal = clamp(1 - grime * .4 - seam * .5 - rust * .85);
-    });
+  // repeatable random number per brick or stone
+  const pick = (a, b, k = 0) => { const x = Math.sin(a * 127.1 + b * 311.7 + k * 74.7) * 43758.5453; return x - Math.floor(x); };
+  // 3 m tile: old brickwork in running bond with recessed mortar, chipped edges and a sealed, slightly shiny face.
+  const BRICKS = [[.43, .235, .18], [.37, .215, .175], [.30, .19, .165], [.47, .29, .215], [.24, .175, .165]];
+  function wall(grit) {
+    const cols = 12, rows = 36;
+    return build(3, (u, v, i, p) => {
+      const row = v * rows | 0, x = u * cols + (row % 2) * .5, col = (x | 0) % cols, fx = (x - (x | 0)) * .25, fy = (v * rows - row) / 12, n = noise[i], g = grit[i];
+      const edge = Math.min(fx, .25 - fx, fy, 1 / 12 - fy) + (g - .5) * .006, face = smooth(.0035, .0105, edge), a = pick(row, col), b = pick(row, col, 1), c = BRICKS[pick(row, col, 2) * BRICKS.length | 0];
+      const chip = face * smooth(.62, .8, g * .6 + n * .5) , salt = smooth(.6, .95, n) * .22, k = (.82 + a * .34 + (g - .5) * .34) * (1 - chip * .22);
+      p.h = face * (8 + (b - .5) * 5 + (fx - .125) * (a - .5) * 22) + (g - .5) * 2.6 - chip * 2.2;
+      const m = .37 + (g - .5) * .2;
+      p.r = m * 1.02 + (c[0] * k - m * 1.02) * face; p.g = m * .97 + (c[1] * k - m * .97) * face; p.b = m * .9 + (c[2] * k - m * .9) * face;
+      p.r += (.55 - p.r) * salt; p.g += (.52 - p.g) * salt; p.b += (.48 - p.b) * salt;
+      p.rough = clamp(.86 - face * (.44 - a * .12) + (g - .5) * .3 + chip * .25 + salt * .4, .2, 1); p.metal = 0;
+    }, { normalScale:new THREE.Vector2(1.1, 1.1) });
   }
-  // 2 m tile: tread plate with raised, worn-bright lugs and one welded joint per tile.
-  function floor(scratch) {
-    const cells = 28, k = Math.SQRT1_2;
-    return build(2, (u, v, i, p) => {
-      const cx = u * cells, cy = v * cells, ix = cx | 0, iy = cy | 0, fx = cx - ix - .5, fy = cy - iy - .5;
-      const s = (ix + iy) % 2 ? 1 : -1, a = (fx + fy * s) * k, b = (fy - fx * s) * k;
-      const lug = 1 - smooth(.62, 1, Math.hypot(a / .5, b / .15));
-      const ex = Math.min(u, 1 - u) * 2, ey = Math.min(v, 1 - v) * 2, edge = Math.min(ex, ey);
-      const seam = 1 - smooth(.004, .011, edge), n = noise[i], n2 = noise[(i * 1 + (S >> 1) * S + (S >> 2)) % (S * S)], sc = scratch[i];
-      const dirt = clamp((1 - lug) * (.12 + n2 * .16) + smooth(.09, 0, edge) * .4);
-      p.h = lug * 1.7 - seam * 3 + (n2 - .5) * .7 - sc * .15;
-      tint(p, (.5 + lug * .16 + (n2 - .5) * .13 + sc * .13) * (1 - dirt * .45) * (1 - seam * .7), 1, 1, 1.02);
-      p.rough = clamp(.42 - lug * .12 + (n2 - .5) * .24 + dirt * .34 + seam * .3 - sc * .06, .18, .95);
-      p.metal = clamp(1 - dirt * .45 - seam * .4);
-    }, { normalScale:new THREE.Vector2(.9, .9) });
-  }
-  // 4 m tile: dark ribbed roof decking.
-  function ceiling(brush) {
-    return build(4, (u, v, i, p) => {
-      const r = u * 10 % 1, rib = smooth(.08, .2, r) * (1 - smooth(.5, .62, r)), lap = 1 - smooth(.004, .014, Math.min(v, 1 - v) * 4), n = noise[i], br = brush[i];
-      const dirt = clamp((1 - rib) * (.2 + n * .5) + lap * .5);
-      p.h = rib * 38 - lap * 4 + (n - .5) * 1.5;
-      tint(p, (.5 + rib * .08 + (br - .5) * .06) * (1 - dirt * .4), .96, 1, 1.05);
-      p.rough = clamp(.44 + (n - .5) * .22 + dirt * .25, .2, .95); p.metal = clamp(1 - dirt * .35);
+  // blocks of dressed stone. cuts = joint positions per row (0..1), h = size of the tile in metres
+  function blocks(metres, cuts, grit, look) {
+    const rows = cuts.length;
+    return build(metres, (u, v, i, p) => {
+      const row = v * rows | 0, c = cuts[row]; let k = 0; while (k < c.length && u >= c[k]) k++;
+      const lo = k ? c[k-1] : c[c.length-1] - 1, hi = k < c.length ? c[k] : c[0] + 1, id = k % c.length, fy = v * rows - row, n = noise[i], g = grit[i], n2 = noise[(i + (id * 71 + row * 37) * 997) % (S * S)];
+      const edge = Math.min(u - lo, hi - u, fy / rows, (1 - fy) / rows) * metres + (g - .5) * look.rag, face = smooth(look.gap, look.gap + look.bevel, edge), a = pick(row, id, 3), b = pick(row, id, 4);
+      const vein = smooth(.035, .0, Math.abs(n2 - .5)) * look.vein, t = look.tone * (.8 + a * .4 + (n2 - .5) * .34 + (g - .5) * look.grain) * (1 + vein * .5) * (.38 + face * .62);
+      p.h = face * (look.depth + (b - .5) * look.depth * .5) + (n2 - .5) * look.rough3d + (g - .5) * look.rough3d * .6;
+      tint(p, t, 1.03 + b * .05, .99, .9 + a * .06);
+      p.rough = clamp(look.rough + (1 - face) * .5 + (g - .5) * .22 + (n2 - .5) * .3 - vein * .1, .1, 1); p.metal = 0;
     });
   }
   // Covers a whole surface once: r = darker corners, g = stains, b = polished or dull patches. Hides the tile repeat.
   function occlusion(corner) {
     const N = 512, c = document.createElement('canvas'); c.width = c.height = N;
-    const g = c.getContext('2d'), img = g.createImageData(N, N), step = S / N;
+    const g = c.getContext('2d'), img = g.createImageData(N, N), step = S / N, t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const e = Math.min(x, N - 1 - x) / N, f = Math.min(y, N - 1 - y) / N;
       const v = (1 - corner * Math.exp(-e * 22)) * (1 - corner * Math.exp(-f * 9)) * .94, j = (y * N + x) * 4, q = (y * step | 0) * S + (x * step | 0), q2 = (q + (S >> 1) * S + (S >> 2)) % (S * S);
       img.data[j] = clamp(v) * 255; img.data[j+1] = smooth(.52, .86, noise[q]) * 255; img.data[j+2] = noise[q2] * 255; img.data[j+3] = 255;
     }
-    g.putImageData(img, 0, 0); return new THREE.CanvasTexture(c);
+    g.putImageData(img, 0, 0); return t;
   }
   // Blurred picture of the hall (light panels, neon strips, walls) for the metal to reflect.
   function reflections(renderer) {
@@ -196,7 +184,7 @@ VR.surfaces = (() => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color:new THREE.Color(color).multiplyScalar(k), side:side || THREE.FrontSide }));
       m.position.set(x, y, z); s.add(m);
     };
-    add(0x8d97a8, .42, 64, 14, 84, 0, 3, 0, THREE.BackSide);
+    add(0x9a8f85, .36, 64, 14, 84, 0, 3, 0, THREE.BackSide);
     add(0x4a4f58, .5, 63, .2, 83, 0, -3.8, 0);
     for (const z of [-33, -17, -1, 15, 31]) { add(0xeaf4ff, 9, 9, .2, 2, 0, 9.6, z); for (const x of [-20, 20]) add(0xfff0dc, 5, 6, .2, 1.6, x, 9.6, z); }
     add(0xff3d9a, 2.2, .2, .5, 80, -31.5, 1, 0); add(0x36e0ff, 2.2, .2, .5, 80, 31.5, 1, 0);
@@ -210,28 +198,46 @@ VR.surfaces = (() => {
     if (mats) return mats;
     S = VR.cfg.quality === 'low' ? 512 : 1024;
     noise = makeNoise(5, 5, 6);
-    const brush = makeNoise(256, 4, 2), scratch = scratches(260, .22);
-    mats = { wall:wall(brush, scratch), floor:floor(scratch), ceiling:ceiling(brush) };
+    const grit = makeNoise(48, 48, 5), scratch = scratches(260, .22);
+    mats = {
+      wall:wall(grit),
+      // polished flagstones, 4 m tile
+      floor:blocks(4, [[.05, .33, .58, .8], [.17, .42, .7, .93], [.02, .28, .5, .77], [.13, .39, .66, .87]], grit, { tone:.33, gap:.004, bevel:.012, depth:3, rag:.004, rough3d:.8, rough:.13, grain:.14, vein:.3 }),
+      ceiling:blocks(4, [[.0001, .5], [.25, .75], [.0001, .5], [.25, .75]], grit, { tone:.38, gap:.006, bevel:.03, depth:14, rag:.01, rough3d:3, rough:.62, grain:.3, vein:.15 }),
+      // hewn blocks for pillars, benches and stairs; slate = the same stone polished and without joints
+      stone:blocks(2, [[.1, .6], [.35, .85], [.12, .55], [.38, .8]], grit, { tone:.42, gap:.005, bevel:.022, depth:9, rag:.008, rough3d:3, rough:.45, grain:.34, vein:.25 }),
+      slate:blocks(2, [[.5]], grit, { tone:.2, gap:-1, bevel:.01, depth:0, rag:0, rough3d:.7, rough:.2, grain:.16, vein:.6 }),
+      // plain rough stone without joints: rubble is pale, because each piece brings its own colour
+      rubble:blocks(2, [[.5]], grit, { tone:.8, gap:-1, bevel:.01, depth:0, rag:0, rough3d:5, rough:.6, grain:.5, vein:.1 })
+    };
+    mats.stoneCut = mats.rubble.clone(); mats.stoneCut.color.setRGB(.24, .225, .205); mats.stoneCut.userData.metres = 2;
     makeLayers(scratch);
     // finishes for the hall props. "Edge" versions have more paint knocked off and sit on the bevels.
     const lin = c => new THREE.Color(c).convertSRGBToLinear(), base = paintMaps();
     const paint = (color, worn, o = {}) => {
-      const m = base.clone(); m.color = lin(color); if (o.map) m.map = o.map; if (o.rough) m.roughness = o.rough; m.userData.metres = o.metres || 2; m.normalScale.set(.6, .6);
-      return layered(m, Object.assign({ worn }, o));
+      const m = base.clone(); m.color = lin(color); if (o.map) m.map = o.map; m.roughness = o.rough || .52; m.userData.metres = o.metres || 2; m.normalScale.set(.35, .35);
+      return layered(m, Object.assign({ worn, dirt:.16, power:.06, polish:.24 }, o));
     };
-    for (const [k, c] of [['violet', 0x5f5a8f], ['blue', 0x45597f], ['orange', 0xc2602f], ['green', 0x3a8569]]) { mats[k] = paint(c, .2); mats[k + 'Edge'] = paint(c, .5, { dirt:.2 }); }
+    // sawn timber: grain runs along u, woodV has it upright for posts. B and C are darker boards.
+    mats.wood = timber(); mats.woodV = timber(true); for (const [k, c] of [['woodB', 0xd6c3ad], ['woodC', 0xb09a86]]) { mats[k] = mats.wood.clone(); mats[k].color = lin(c); mats[k].userData.metres = 1.5; }
     Object.assign(mats, {
-      yellow:paint(0xe3ae2a, .26), red:paint(0xa8322a, .16), duct:paint(0xaab2bd, .12, { rough:.9 }), dark:paint(0x3c4452, .2, { bare:0x7e858f }),
-      hazard:paint(0xffffff, .3, { map:stripes(), metres:.8, scale:.4, grain:3 }), steel:paint(0xffffff, 2, { dirt:.5 }), tread:paint(0xffffff, 2, { bare:0x858c96, dirt:.8, polish:.42 }),
-      rubber:paint(0x24262c, 0, { rough:1.7, dirt:.7 }), black:paint(0x17191f, .05, { rough:1.3 }),
+      yellow:paint(0xd99a1c, .12), red:paint(0xa02a22, .08), duct:paint(0x8f959d, .05, { rough:.6 }), dark:paint(0x2a2d33, .1, { bare:0x7e858f }), steel:paint(0xffffff, 2, { dirt:.2 }),
+      rubber:paint(0x24262c, 0, { rough:1.5, dirt:.4 }), black:paint(0x17191f, .05, { rough:1.3 }),
       cyan:new THREE.MeshBasicMaterial({ color:lin(0x36e0ff) }), lamp:new THREE.MeshBasicMaterial({ color:0xeaf4ff, toneMapped:false })
     });
-    const env = reflections(renderer), power = { wall:1.45, floor:1.1, ceiling:.9, dark:.8, rubber:.5, black:.6 };
+    const env = reflections(renderer), power = { wall:.8, floor:1.7, ceiling:.7, stone:.9, slate:1.5, rubber:.5, black:.7 };
     for (const k in mats) if (mats[k].isMeshStandardMaterial) { mats[k].envMap = env; mats[k].envMapIntensity = power[k] || 1; }
     mats.wall.aoMap = occlusion(.6); mats.floor.aoMap = occlusion(.4); mats.ceiling.aoMap = occlusion(.45);
-    for (const k of ['wall', 'floor', 'ceiling']) mats[k].onBeforeCompile = weather;
+    for (const k of ['wall', 'floor', 'ceiling']) mats[k].onBeforeCompile = s => weather(s, k === 'wall');
+    if (VR.post) { mats.floor.onBeforeCompile = s => { weather(s); VR.post.floorShader(s); }; mats.floor.customProgramCacheKey = () => 'mirror'; }
+    mats.wall.customProgramCacheKey = () => 'plaster';
     noise = null;
     return mats;
+  }
+  // PBR switched off: the same colours without relief, reflections and wear layers
+  function simple(m) {
+    if (!m.isMeshStandardMaterial) return m;
+    return m.userData.simple || (m.userData.simple = new THREE.MeshLambertMaterial({ map:m.map, color:m.color, transparent:m.transparent, opacity:m.opacity, alphaTest:m.alphaTest, side:m.side, vertexColors:m.vertexColors, polygonOffset:m.polygonOffset, polygonOffsetFactor:m.polygonOffsetFactor, polygonOffsetUnits:m.polygonOffsetUnits }));
   }
   // Scale a box's UVs to real size, keeping the original 0..1 set as uv2 for the occlusion map.
   function fit(geo, w, h, d, metres) {
@@ -239,5 +245,5 @@ VR.surfaces = (() => {
     const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
     for (let i = 0; i < uv.count; i++) { const f = faces[i >> 2]; uv.setXY(i, uv.getX(i) * f[0] / metres, uv.getY(i) * f[1] / metres); }
   }
-  return { materials, fit, layered };
+  return { materials, simple, fit, layered, get layers() { return { wear:wearMap, grain:detailMap }; } };
 })();

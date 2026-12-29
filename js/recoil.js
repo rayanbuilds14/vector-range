@@ -25,9 +25,10 @@ VR.recoil = (() => {
   // forget the spray but let the view glide back, used when switching weapons
   function release() { s.shots = s.up = s.side = s.idle = 0; }
   // call after a bullet has left the barrel. scale: aiming, crouching and the recoil setting
-  function kick(id, scale) {
+  // wild: 0 to 1, how much you are moving; the kick gets far stronger and jumps around at random
+  function kick(id, scale, wild = 0) {
     s.shots = Math.round(s.shots) + 1; s.idle = 0;
-    const [u, r] = at(id, s.shots); s.up = u * scale; s.side = (r + (Math.random() - .5) * .25) * scale;
+    const [u, r] = at(id, s.shots); s.up = (u * (1 + wild * 1.2) + Math.random() * wild * 3) * scale; s.side = (r + (Math.random() - .5) * (.25 + wild * 11)) * scale;
   }
   function update(dt, id, rate) {
     s.idle += dt;

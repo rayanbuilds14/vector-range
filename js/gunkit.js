@@ -61,32 +61,49 @@ VR.gunkit = (() => {
     };
     return maps;
   }
-  let cache = null;
-  function materials() {
-    if (cache) return cache;
+  // Finishes. Each one only lists what differs from the plain black and grey set below.
+  const LOOKS = {
+    scout:  { shell:0x3b432a, polymer:0x23271c, gunmetal:0x2c2e2f },
+    classic:{ gunmetal:0x2c2e32, shell:0x202225, wood:true },
+    iron:   { gunmetal:0x777b82, shell:0x26292d, steel:0xc8834f, polymer:0x232427 },
+    neon:   { shell:0x1b1e25, polymer:0x2c323d, gunmetal:0x363c47, black:0x101216, glow:0x00c8ff }
+  };
+  function grain() {
+    const [c, g] = canvas('#472312');
+    for (let i = 0; i < 300; i++) {
+      const y = rand() * S, a = 4 + rand() * 14, p = rand() * 7;
+      g.strokeStyle = rand() < .6 ? '#2a1409' : '#623519'; g.globalAlpha = .12 + rand() * .3; g.lineWidth = 1.2 + rand() * 4.4;
+      g.beginPath(); for (let x = 0; x <= S; x += 32) g.lineTo(x, y + Math.sin(x / S * Math.PI * 2 + p) * a); g.stroke();
+    }
+    const t = tex(c, 1, true); t.repeat.set(4, 6); return t;
+  }
+  const cache = {};
+  function materials(look = '') {
+    if (cache[look]) return cache[look];
     const t = textures();
     // colours are written as normal sRGB hex and converted, because three r149 treats raw hex as linear light
     const lin = c => new THREE.Color(c).convertSRGBToLinear();
-    const M = (color, metalness, roughness, extra) => new THREE.MeshStandardMaterial(Object.assign({ color:lin(color), metalness, roughness, envMapIntensity:1.15 }, extra));
-    const N = (k, x = {}) => Object.assign({ map:t.wear, roughnessMap:t.brush, normalMap:t.brushN, normalScale:new THREE.Vector2(k, k) }, x);
-    // worn finish: paint rubbed through to primer and metal, with dirt in patches
-    const L = (m, worn, o) => VR.surfaces.layered(m, Object.assign({ worn, primer:0x3a3b3e, bare:0xa9acb1, dirt:.18, scale:1.3, grain:3, power:.1 }, o));
-    return cache = {
-      gunmetal: L(M(0x3d4045, .8, .62, N(.25)), .16, { primer:0x4a4d52 }),
-      shell:    L(M(0x26282b, .35, .62, N(.2)), .2),
-      steel:    L(M(0x9a9da2, 1, .42, N(.3)), 0, { dirt:.55 }),
-      edge:     M(0x5b5e63, .9, .5, N(.25)),
-      black:    L(M(0x141517, .55, .6, N(.2)), .17, { bare:0x7d8085, primer:0x1c1d20 }),
-      polymer:  M(0x1d1e20, 0, .74, { roughnessMap:t.brush, normalMap:t.stip, normalScale:new THREE.Vector2(.4, .4) }),
-      rubber:   M(0x131415, 0, .9, { normalMap:t.chk, normalScale:new THREE.Vector2(.7, .7) }),
-      accent:   L(M(0x6d7076, .25, .48, { map:t.wear, roughnessMap:t.brush, normalMap:t.brushN, normalScale:new THREE.Vector2(.1, .1) }), .19),
-      glove:    M(0x1f2124, 0, .78, { normalMap:t.stip, normalScale:new THREE.Vector2(.5, .5) }),
-      sleeve:   M(0x2b2c2d, 0, .92, { normalMap:t.stip, normalScale:new THREE.Vector2(.6, .6) }),
-      armour:   L(M(0x4c4d4f, .1, .5, { map:t.wear, roughnessMap:t.brush, normalMap:t.stip, normalScale:new THREE.Vector2(.1, .1) }), .17, { primer:0x6b717c }),
-      glass:    new THREE.MeshStandardMaterial({ color:lin(0x3f8fc0), metalness:.9, roughness:.05, transparent:true, opacity:.28, depthWrite:false }),
+    const M = (color, metalness, roughness, extra) => new THREE.MeshStandardMaterial(Object.assign({ color:lin(color), metalness, roughness, envMapIntensity:1.3 }, extra));
+    // clean, glossy factory finish: no scratches or dirt
+    const C = (color, metalness, roughness, k = .05) => M(color, metalness, roughness, { normalMap:t.stip, normalScale:new THREE.Vector2(k, k) });
+    const set = cache[look] = {
+      gunmetal: C(0x3d4045, .85, .25),
+      shell:    C(0x26282b, .35, .3),
+      steel:    M(0xa6a9ae, 1, .16),
+      black:    C(0x17181a, .45, .32),
+      polymer:  C(0x1d1e20, 0, .46, .15),
+      rubber:   C(0x131415, 0, .85, .5),
+      accent:   C(0x6d7076, .4, .45),
+      sleeve:   C(0x2b2c2d, 0, .92, .6),
+      armour:   C(0x3a3b3e, .2, .5),
+      glass:    new THREE.MeshStandardMaterial({ color:lin(0x3f8fc0), metalness:.9, roughness:.05, transparent:true, opacity:.13, depthWrite:false }),
       lens:     new THREE.MeshStandardMaterial({ color:lin(0x2a4a7a), metalness:1, roughness:.08, envMapIntensity:2 }),
       glow:     new THREE.MeshBasicMaterial({ color:lin(0xff2a1a) })
     };
+    const { wood, ...colors } = LOOKS[look] || {};
+    for (const k in colors) set[k].color.copy(lin(colors[k]));
+    if (wood) set.wood = M(0xffffff, 0, .22, { map:grain() });
+    return set;
   }
   function place(geo, mat, parent, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m;
@@ -120,9 +137,9 @@ VR.gunkit = (() => {
   // Bevelled side-profile part. Bevel and side faces can take a second (worn edge) material.
   // o.round = corner radius, o.shape(f, y) = width multiplier for sculpted, non-flat sides.
   function profile(parent, pts, width, mat, o = {}) {
-    const r = o.round == null ? .004 : o.round, shape = path(pts, new THREE.Shape(), r); (o.holes || []).forEach(h => shape.holes.push(path(h, new THREE.Path(), Math.min(r, .004))));
-    const b = Math.min(o.bevel == null ? .005 : o.bevel, width * .3);
-    let geo = new THREE.ExtrudeGeometry(shape, { depth:width - 2 * b, bevelEnabled:b > 0, bevelThickness:b, bevelSize:b, bevelOffset:-b, bevelSegments:b > .003 ? 3 : 1, curveSegments:r > .01 ? 6 : 3 });
+    // corners are rounded at least as much as the edges, otherwise the bevel folds over itself
+    const b = Math.min(o.bevel == null ? .005 : o.bevel, width * .3), r = Math.max(o.round == null ? .004 : o.round, b * 1.35), shape = path(pts, new THREE.Shape(), r); (o.holes || []).forEach(h => shape.holes.push(path(h, new THREE.Path(), Math.min(r, .004))));
+    let geo = new THREE.ExtrudeGeometry(shape, { depth:width - 2 * b, bevelEnabled:b > 0, bevelThickness:b, bevelSize:b, bevelOffset:-b, bevelSegments:b > .009 ? 6 : b > .003 ? 3 : 1, curveSegments:r > .009 ? 6 : 3 });
     geo.translate(0, 0, -(width - 2 * b) / 2); geo.rotateY(Math.PI / 2);
     if (geo.index) geo = geo.toNonIndexed();
     if (o.shape) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * o.shape(-p.getZ(i), p.getY(i))); }

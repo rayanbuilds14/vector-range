@@ -7,17 +7,30 @@
 <script src="../js/storage.js"></script>
 <script src="../js/surfaces.js"></script>
 <script src="../js/gunkit.js"></script>
-<script src="../js/hands.js"></script>
+<script src="../js/models.js"></script>
+<script src="../models/hands.js"></script>
+<script src="../models/pistol.js"></script>
+<script src="../models/rifle.js"></script>
+<script src="../models/smg.js"></script>
+<script src="../models/shotgun.js"></script>
+<script src="../models/sniper.js"></script>
+<script src="../models/heavy.js"></script>
+<script src="../models/knife.js"></script>
+<script src="../js/gloves.js"></script>
+<script src="../js/poses.js"></script>
 <script src="../js/gunmodels.js"></script>
 <script>
 const W = 640, H = 280, renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, preserveDrawingBuffer:true });
-renderer.setSize(W * 2, H * 2); renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.setSize(W * 2, H * 2); renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+VR.surfaces.materials(renderer);   // makes the textures for the paint and wear layers; without them the guns look like bare silver
 const env = VR.gunkit.environment(renderer);
-for (const id of ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'heavy', 'knife']) {
-  const d = VR.gunmodels.create(id), scene = new THREE.Scene(), turn = new THREE.Group(), gun = new THREE.Group(); scene.environment = env;
+(async () => {
+const IDS = ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'heavy', 'knife'], made = IDS.map(id => VR.gunmodels.create(id)); await VR.modelkit.ready();
+for (const id of IDS) {
+  const d = made[IDS.indexOf(id)], scene = new THREE.Scene(), turn = new THREE.Group(), gun = new THREE.Group(); scene.environment = env;
   if (id === 'knife') { gun.add(d.arm.children[0]); gun.rotation.x = -Math.PI / 2; }              // the blade without the hand
-  else for (const k of ['body', 'slide', 'mag', 'pump']) if (d[k]) { d[k].remove(d.leftHand); gun.add(d[k]); }
-  for (const [c, p, x, y, z] of [[0xffffff, .7, 3, 5, 1], [0x9fdcff, .9, 2, 1, -5], [0xffb8dc, .6, 2, -1, 5]]) { const l = new THREE.DirectionalLight(c, p); l.position.set(x, y, z); scene.add(l); }
+  else for (const k of ['body', 'slide', 'mag', 'barrels']) if (d[k]) { d[k].remove(d.leftHand); gun.add(d[k]); }
+  for (const [c, p, x, y, z] of [[0xffffff, .7, 3, 5, 1], [0xeef4ff, .9, 2, 1, -5], [0xffffff, .6, 2, -1, 5]]) { const l = new THREE.DirectionalLight(c, p); l.position.set(x, y, z); scene.add(l); }
   turn.add(gun); turn.rotation.y = -.22; scene.add(turn);
   const b = new THREE.Box3().setFromObject(turn, true), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
   const h = Math.max(s.y, s.z * H / W) * .53, cam = new THREE.OrthographicCamera(-h * W / H, h * W / H, h, -h, .01, 20);
@@ -26,4 +39,6 @@ for (const id of ['pistol', 'smg', 'rifle', 'shotgun', 'sniper', 'heavy', 'knife
   const img = new Image(); img.id = id; img.src = out.toDataURL('image/png');
   const f = document.createElement('figure'); f.style.cssText = 'display:inline-block;margin:8px'; f.append(img, id + '.png'); document.body.append(f);
 }
+document.title = 'done';
+})();
 </script>

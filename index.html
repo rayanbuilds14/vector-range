@@ -9,13 +9,12 @@
 <body>
 <canvas id="game"></canvas>
 <div id="hud" hidden>
-  <canvas id="xhair" width="200" height="200"></canvas>
+  <canvas id="xhair" width="480" height="480"></canvas>
   <div id="scope" aria-hidden="true"><div class="scope-ring"></div><div class="scope-vline"></div><div class="scope-hline"></div><div class="scope-center"></div></div>
-  <div id="top"><div>SCORE<b id="hScore">0</b></div><div>TIME<b id="hTime">--</b></div><div>ACCURACY<b id="hAcc">100%</b></div><div>REACTION<b id="hReact">-</b></div></div>
+  <div id="top"><div>SCORE<b id="hScore">0</b></div><div>TIME<b id="hTime">--</b></div><div>ACCURACY<b id="hAcc">100%</b></div><div><span id="hReactName">REACTION</span><b id="hReact">-</b></div></div>
   <div id="mode"></div><div id="hint"></div>
   <div id="slots"></div>
   <div id="ammo"><span id="wName"></span><b id="hAmmo"></b></div>
-  <div id="hitmark">✕</div>
   <div id="track" hidden><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle id="trackArc" cx="60" cy="60" r="54" pathLength="100"/></svg><b id="trackText"></b></div>
   <div id="board" hidden></div>
 </div>
@@ -33,17 +32,33 @@
 <script src="js/audio.js"></script>
 <script src="js/surfaces.js"></script>
 <script src="js/props.js"></script>
+<script src="js/procedural.js"></script>
+<script src="js/course.js"></script>
 <script src="js/arena.js"></script>
+<script src="js/post.js"></script>
 <script src="js/player.js"></script>
 <script src="js/gunkit.js"></script>
-<script src="js/hands.js"></script>
+<script src="js/models.js"></script>
+<script src="models/hands.js"></script>
+<script src="models/pistol.js"></script>
+<script src="models/rifle.js"></script>
+<script src="models/smg.js"></script>
+<script src="models/shotgun.js"></script>
+<script src="models/sniper.js"></script>
+<script src="models/heavy.js"></script>
+<script src="models/knife.js"></script>
+<script src="js/gloves.js"></script>
+<script src="js/poses.js"></script>
 <script src="js/gunmodels.js"></script>
+<script src="js/equip.js"></script>
 <script src="js/weapons.js"></script>
 <script src="js/recoil.js"></script>
 <script src="js/orb.js"></script>
 <script src="js/targets.js"></script>
+<script src="js/npcs.js"></script>
 <script src="js/modes.js"></script>
 <script src="js/crosshair.js"></script>
+<script src="js/credits.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>

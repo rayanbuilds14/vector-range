@@ -63,7 +63,57 @@ VR.orb = (() => {
     }
     return geometry({ position:[pos, 3] });
   })();
-  const chip = new THREE.TetrahedronGeometry(.1), CHIPS = [lin(0x1b1f8a), lin(0x4fc9ff), pink];
+  // ---- explosion: the shell cracks into plates that fly apart, with streaks of light, a flash and a ring ----
+  const debris = (() => {
+    const pos = [], mid = [], info = [], v = new THREE.Vector3(), add = (tri, m, kind, k) => { for (const p of tri) { pos.push(p.x - m.x, p.y - m.y, p.z - m.z); mid.push(m.x, m.y, m.z); info.push(kind, k); } };
+    const ico = new THREE.IcosahedronGeometry(.5, 2).attributes.position;
+    for (let i = 0, n = 0; i < ico.count; i += 3, n++) {
+      const t = [0, 1, 2].map(j => new THREE.Vector3().fromBufferAttribute(ico, i + j)), m = t[0].clone().add(t[1]).add(t[2]).divideScalar(3), tip = m.clone().multiplyScalar(.72), kind = n % 9 === 0 ? 2 : n % 4 === 0 ? 1 : 0;
+      add(t, m, kind, n); for (let j = 0; j < 3; j++) add([t[j], tip, t[(j + 1) % 3]], m, kind, n);
+    }
+    for (let i = 0; i < 34; i++) {
+      const d = new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), u = v.set(d.y, -d.x, .3).cross(d).normalize().clone().multiplyScalar(rnd(.012, .026)), m = d.clone().multiplyScalar(.35), l = rnd(.25, .6);
+      add([m.clone().add(u), m.clone().sub(u), m.clone().addScaledVector(d, l)], m, i % 3 ? 4 : 3, 400 + i);
+    }
+    return geometry({ position:[pos, 3], mid:[mid, 3], info:[info, 2] });
+  })();
+  const BLAST = .62, sheet = new THREE.PlaneGeometry(3.6, 3.6);                          // seconds
+  function blast() {
+    const age = { value:0 }, root = new THREE.Group(), mat = (v, f, more) => { const m = shader('uniform float age;\n' + v, 'uniform float age;\n' + f, Object.assign({ transparent:true, depthWrite:false, side:THREE.DoubleSide }, more)); m.uniforms.age = age; return m; };
+    const pieces = new THREE.Mesh(debris, mat(`
+      attribute vec3 mid; attribute vec2 info; varying float kind, heat;
+      void main() {
+        float k = rand(info.y), k2 = rand(info.y + 7.7), out1 = 1. - pow(1. - age, 3.2), a = age * (6. + k * 16.), c = cos(a), s = sin(a); kind = info.x;
+        vec3 ax = normalize(vec3(k - .5, k2 - .5, .35)), p = position; heat = 1. - smoothstep(.0, .3, age);
+        bool streak = kind > 2.5;
+        if (!streak) p = p * c + cross(ax, p) * s + ax * dot(ax, p) * (1. - c);
+        float far = streak ? 2.2 + k * 3.4 : 1. + k * k * 4.2;
+        // the pieces jump sideways now and then, like a broken picture
+        float jump = step(.8, rand(floor(age * 16.) + info.y * 3.)) * step(.08, age);
+        vec3 at = mid * (1. + far * out1) + vec3((k2 - .5) * .5 * jump, -age * age * .55 * (streak ? 0. : 1.), 0.);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(at + p * (streak ? 1.3 * (1. - age) : (1.15 - k * .4) * (1. - smoothstep(.45, 1., age))), 1.);
+      }`, `
+      varying float kind, heat;
+      void main() {
+        vec3 c = kind < .5 ? vec3(.02, .035, .42) : kind < 1.5 ? vec3(.07, .55, 1.) : kind < 2.5 ? vec3(1., .09, .62) : kind < 3.5 ? vec3(1., .25, .8) : vec3(.4, .9, 1.);
+        gl_FragColor = vec4(mix(c, vec3(1.), heat * heat * .45), 1. - smoothstep(.6, 1., age));
+        #include <encodings_fragment>
+      }`, { depthWrite:true }));
+    const light = new THREE.Mesh(sheet, mat(`
+      varying vec2 q; void main() { q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`, `
+      varying vec2 q;
+      void main() {
+        float r = length(q), a = atan(q.y, q.x), jag = (rand(floor(a * 9.) + floor(age * 24.)) - .5) * .05;
+        float R = .16 + .74 * (1. - pow(1. - age, 2.6)), ring = smoothstep(.03 * (1. - age) + .005, 0., abs(r - R + jag)) * pow(1. - age, 1.6);
+        float flash = pow(max(0., 1. - r * (1.6 + age * 3.)), 2.2) * pow(max(0., 1. - age * 4.), 1.5);
+        float bars = step(.86, rand(floor(q.y * 26.) + floor(age * 22.) * 5.)) * step(abs(q.x), .75 * (1. - age)) * step(r, .8) * pow(1. - age, 3.) * .55;
+        vec3 c = vec3(.12, .5, 1.) * ring * .7 + mix(vec3(.12, .4, 1.), vec3(.9, .95, 1.), flash * flash) * flash * .95 + mix(vec3(1., .1, .65), vec3(.1, .7, 1.), step(0., sin(q.y * 80.))) * bars;
+        gl_FragColor = vec4(c, 1.);
+        #include <encodings_fragment>
+      }`, { blending:THREE.AdditiveBlending }));
+    pieces.frustumCulled = light.frustumCulled = false; root.add(pieces, light);
+    return { root, light, set:t => { age.value = t; }, dispose() { pieces.material.dispose(); light.material.dispose(); } };
+  }
 
   // ---- materials ----
   // four versions with their own rhythm, so targets do not glitch in step
@@ -154,5 +204,5 @@ VR.orb = (() => {
     u.cage.visible = on; if (on) u.cage.rotation.set(streak * 1.3, streak * 2.1, 0);
   }
   const tick = dt => { time.value = (time.value + dt) % 600; };
-  return { create, animate, hurt, lock, tick, wire, chip, CHIPS, pink };
+  return { create, animate, hurt, lock, tick, blast, BLAST };
 })();

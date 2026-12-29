@@ -18,18 +18,11 @@ VR.targets = (() => {
     const i = list.indexOf(t); if (i < 0) return;
     list.splice(i, 1); scene.remove(t.mesh);
     if (!burst || !VR.cfg.effectsOn) return;
-    const glow = color => new THREE.MeshBasicMaterial({ color, transparent:true, toneMapped:false, fog:false });
-    const add = (geo, color, scale, extra) => {
-      const p = new THREE.Mesh(geo, glow(color)); p.position.copy(t.mesh.position); p.scale.setScalar(scale);
-      p.rotation.set(rnd(0, 6), rnd(0, 6), rnd(0, 6)); scene.add(p); sparks.push(Object.assign({ mesh:p, size:scale, life:.45, full:.45 }, extra));
-    };
-    // a wire ball that swells and fades, with chips flying out of it
-    add(VR.orb.wire, VR.orb.pink, t.size, { v:new THREE.Vector3(), grow:1.1, life:.32, full:.32 });
-    for (let j = 0; j < 12; j++) add(VR.orb.chip, VR.orb.CHIPS[j % 3], t.size * rnd(.6, 1.5), { v:new THREE.Vector3(rnd(-5,5), rnd(-2,6), rnd(-5,5)) });
+    const b = VR.orb.blast(); b.root.position.copy(t.mesh.position); b.root.scale.setScalar(t.size); b.light.quaternion.copy(t.mesh.quaternion); b.age = 0; b.set(0); scene.add(b.root); sparks.push(b);
   }
   function clear() {
     while (list.length) remove(list[0]);
-    for (const s of sparks.splice(0)) { scene.remove(s.mesh); s.mesh.material.dispose(); }
+    for (const s of sparks.splice(0)) { scene.remove(s.root); s.dispose(); }
   }
   function update(dt, onExpire) {
     VR.orb.tick(dt);
@@ -47,11 +40,8 @@ VR.targets = (() => {
       if (t.age > t.life) { remove(t); onExpire && onExpire(); }
     }
     for (let i = sparks.length - 1; i >= 0; i--) {
-      const s = sparks[i]; s.life -= dt; const left = Math.max(0, s.life / s.full);
-      s.mesh.material.opacity = Math.min(1, left * 1.6);
-      if (s.grow) s.mesh.scale.setScalar(s.size * (1 + s.grow * (1 - left * left)));
-      else { s.v.y -= 14 * dt; s.mesh.position.addScaledVector(s.v, dt); s.mesh.rotation.x += 9 * dt; }
-      if (s.life <= 0) { scene.remove(s.mesh); s.mesh.material.dispose(); sparks.splice(i, 1); }
+      const s = sparks[i]; s.age += dt / VR.orb.BLAST; s.set(Math.min(1, s.age));
+      if (s.age >= 1) { scene.remove(s.root); s.dispose(); sparks.splice(i, 1); }
     }
   }
   return { init, spawn, remove, clear, update, list };

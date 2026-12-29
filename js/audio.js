@@ -81,12 +81,13 @@ VR.audio = (() => {
     shotgun:[1, gun({ crack:.8, hi:6500, end:380, blast:.07, f:140, low:38, body:.11, punch:1.4, tail:.2, tailAmp:.4 }), { drive:2.4, peak:.95 }],
     sniper:[1.3, gun({ crack:2, hi:12000, end:420, blast:.06, f:150, low:36, body:.12, punch:1.4, tail:.3, tailAmp:.42 }), { drive:2.4, peak:.98 }],
     heavy:[.45, gun({ crack:1.1, hi:7500, end:560, blast:.032, f:155, low:46, body:.055, punch:1.2, tail:.09, parts:[[.03, .22, 1500, .016], [.06, .2, 1150, .016]] }), { drive:2.1, peak:.8 }],
-    pump:[.5, d => { hiss(d, 0, { amp:.4, tau:.05, hi:3800, lo:700, attack:.03 }); clack(d, .07, .8, 1500, .02); hiss(d, .17, { amp:.4, tau:.05, hi:4200, lo:800, attack:.03 }); clack(d, .25, 1, 1900, .022); }, { peak:.42 }],
     bolt:[.75, d => { clack(d, 0, .6, 2600, .014); hiss(d, .05, { amp:.35, tau:.06, hi:5200, lo:1100, attack:.04 }); clack(d, .16, .8, 1700, .02); hiss(d, .3, { amp:.35, tau:.06, hi:5600, lo:1200, attack:.04 }); clack(d, .42, .9, 2100, .02); clack(d, .5, .6, 2900, .012); }, { peak:.4 }],
     brass:[.5, d => { let t = 0, a = 1; const f = rnd(4300, 5600); for (let i = 0; i < 4; i++) { ring(d, t, { amp:a, f:f * rnd(.97, 1.03), tau:.035 * (1 - i * .15), parts:[1, 1.47, 2.09] }); t += .11 * Math.pow(.62, i) + .01; a *= .55; } }, { peak:.1 }],
     shell:[.35, d => { for (const [t, a] of [[0, 1], [.09, .5], [.14, .25]]) { hiss(d, t, { amp:a, tau:.006, hi:3000, lo:500 }); ring(d, t, { amp:a * .5, f:900, tau:.012 }); } }, { peak:.12 }],
     empty:[.12, d => clack(d, 0, 1, 3400, .008), { peak:.35 }],
-    draw:[.45, d => { hiss(d, 0, { amp:.5, tau:.05, hi:2600, lo:300, attack:.03 }); clack(d, .1, .7, 2300, .016); clack(d, .17, .5, 3000, .012); }, { peak:.4 }],
+    draw:[.4, d => { hiss(d, 0, { amp:.5, tau:.07, hi:2400, lo:300, attack:.06 }); clack(d, .2, .25, 1500, .016); }, { peak:.25 }],
+    rackBack:[.2, d => { hiss(d, 0, { amp:.25, tau:.03, hi:4000, lo:900, attack:.01 }); clack(d, .03, .6, 2100, .014); }, { peak:.3 }],
+    rackHome:[.2, d => { clack(d, 0, .8, 2600, .016); clack(d, .018, .5, 3400, .012); }, { peak:.42 }],
     drawKnife:[.7, d => { hiss(d, 0, { amp:.5, tau:.05, hi:7000, lo:2500, attack:.05 }); ring(d, .06, { amp:.5, f:3300, tau:.12, parts:[1, 1.34, 1.93, 2.71] }); }, { peak:.3 }],
     swing:[.35, d => { hiss(d, 0, { amp:1, tau:.045, hi:1200, end:4200, sweep:.05, lo:350, attack:.07 }); hiss(d, .04, { amp:.35, tau:.03, hi:9000, lo:4000, attack:.03 }); }, { peak:.42 }],
     stab:[.5, d => { hiss(d, .06, { amp:1, tau:.05, hi:900, end:3200, sweep:.06, lo:250, attack:.1 }); hiss(d, .14, { amp:.4, tau:.03, hi:8000, lo:3500, attack:.03 }); }, { peak:.46 }],
@@ -97,6 +98,7 @@ VR.audio = (() => {
     land:[.4, d => { thump(d, 0, { amp:1.2, f:120, end:44, sweep:.03, tau:.07 }); hiss(d, 0, { amp:.8, tau:.03, hi:1800, lo:120 }); ring(d, .003, { amp:.14, f:430, tau:.06 }); }, { peak:.42 }],
     // hit marker, and the target bursting: digital crackle, falling zap and a bright confirming chime
     hit:[.16, d => { ring(d, 0, { amp:1, f:1650, tau:.02, parts:[1, 2.01, 3.02] }); hiss(d, 0, { amp:.5, tau:.004, hi:9000, lo:2000 }); }, { peak:.36 }],
+    head:[.5, d => { ring(d, 0, { amp:1, f:2350, tau:.09, parts:[1, 1.5, 2.76] }); ring(d, .045, { amp:.8, f:3140, tau:.12, parts:[1, 2.01] }); hiss(d, 0, { amp:.6, tau:.012, hi:6000, lo:900 }); }, { peak:.5 }],
     kill:[.65, d => {
       hiss(d, 0, { amp:1, tau:.03, hi:11000, end:1500, lo:700 }); thump(d, 0, { amp:1, f:900, end:85, sweep:.022, tau:.06 });
       for (let i = 0; i < 12; i++) { const t = .01 + Math.pow(i / 12, 1.4) * .22; hiss(d, t + rnd(0, .008), { amp:.6 * (1 - i / 14), tau:.003, hi:rnd(4000, 12000), lo:1500 }); }
@@ -131,9 +133,9 @@ VR.audio = (() => {
   function shot(id) {
     if (!ctx || !SOUNDS[id]) return;
     play(id, bus.weapon, { bend:.02 });
-    if (id === 'shotgun') play('pump', bus.weapon, { delay:.24 }); if (id === 'sniper') play('bolt', bus.weapon, { delay:.3 });
+    if (id === 'sniper') play('bolt', bus.weapon, { delay:.3 });
     // empty cases landing on the steel floor; not every one, so fast guns stay clear
-    if (id === 'shotgun') play('shell', bus.effects, { delay:.85, pan:.4 });
+    if (id === 'shotgun') play('shell', bus.effects, { delay:.6, pan:.4 });
     else if (id === 'sniper' || ++turn % 2) play('brass', bus.effects, { delay:(id === 'sniper' ? .95 : .4) + rnd(0, .1), pan:rnd(.2, .6), vol:rnd(.5, 1), bend:.08 });
   }
   function fx(name, o) { if (ctx && SOUNDS[name]) play(name, bus.effects, o); }
