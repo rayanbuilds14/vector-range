@@ -1,6 +1,6 @@
 window.VR = {};
 VR.defaults = {
-  sens:1, fov:90, sprintMode:'hold', crouchMode:'hold',
+  sens:1, fov:90, sprintMode:'hold', crouchMode:'hold', aimMode:'toggle',
   master:.7, music:.3, weapon:.8, effects:.8,
   brightness:1, quality:'high', shadows:'high', scale:1, effectsOn:true,
   duration:60, tSize:1, tSpeed:1, tCount:3, tRate:1, tMove:'default',
@@ -23,7 +23,7 @@ VR.load = () => {
     Object.assign(VR.fill(d, s), { keys, xh });
     d.history = d.history.filter(isObj);
     for (const k in d.presets) if (!isObj(d.presets[k])) delete d.presets[k];
-    const choices = { sprintMode:['hold','toggle'], crouchMode:['hold','toggle'], quality:['low','medium','high'], shadows:['off','low','high'], tMove:['default','static','strafe','jump','random'] };
+    const choices = { sprintMode:['hold','toggle'], crouchMode:['hold','toggle'], aimMode:['toggle','hold'], quality:['low','medium','high'], shadows:['off','low','high'], tMove:['default','static','strafe','jump','random'] };
     for (const k in choices) if (!choices[k].includes(d[k])) d[k] = VR.defaults[k];
   } catch (e) {}
   if (['pistol','knife'].includes(d.gun)) d.gun = 'rifle';   // the main slot holds the bigger guns

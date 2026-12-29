@@ -15,7 +15,7 @@
 - `js/arena.js`: hall, lights, mode pads. `solids` holds the axis-aligned collision boxes.
 - `js/player.js`: movement and collision.
 - `js/weapons.js`: gun stats (`LIST`) and view-model animation. `gunmodels.js` builds the six guns from `gunkit.js` parts and materials. The guns are one family of short, thick carbines (shared `quad`, `stock`, `port`) in black and grey only; `LIST.color` just tints the tracers.
-- `js/hands.js`: sculpts gloved hands from posed finger bones (`gripPose`, `supportPose`, `pistolSupportPose`) and adds the forearms. A gun picks its left-hand pose with `hold`.
+- `js/hands.js`: sculpts bare human hands from posed finger bones (`gripPose`, `supportPose`, `pistolSupportPose`) and adds the forearms. `FAT` and `PALM` set the thickness, the `SKIN` colours are linear light. A gun picks its left-hand pose with `hold`.
 - `js/recoil.js`: spray pattern per gun (`PATTERN`, in degrees). `view()` moves the camera, `bullet()` is the extra angle between crosshair and bullet.
 - Loadout slots are `primary` (`VR.cfg.gun`), `sidearm` (pistol) and `knife`. Switch with `VR.weapons.select(slot)`; `LIST` entries with a `slot` are not offered as main weapons.
 - `js/orb.js`: look of the targets (shaders for the glitch orb, spikes, X and break effect). Only the body sphere is hit-tested.
@@ -31,7 +31,8 @@
 - Hall textures are generated in code because image files cannot be used as WebGL textures on `file://`. Don't switch to loading image files without embedding them.
 - `VR.surfaces.fit` scales box UVs to metres. Boxes using `mats.wall`, `mats.floor` or `mats.ceiling` get it automatically through `box()` in `arena.js`.
 - `lib/three.min.js` is Three.js r149, which uses `outputEncoding` / `sRGBEncoding`. Check that an API exists before using it, and don't edit this file.
-- Ammo is infinite on purpose: `reload()` just refills the magazine.
+- Ammo is infinite on purpose: `reload()` just refills the magazine, and the HUD always shows ∞ / ∞.
+- Tracking mode: `trackScore()` in `main.js` keeps `stats.streak` and `stats.longest`; the ring is `#track` in the HUD and `VR.orb.lock()` draws the cage around the target.
 
 ## Checking changes
 Run the game and go through the relevant items in the README testing checklist. Check the browser console for errors.

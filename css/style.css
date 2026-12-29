@@ -26,6 +26,14 @@ body{background:#0a0d1c;color:#eef2ff;font:14px/1.4 "Segoe UI",system-ui,sans-se
 #slots div.on{opacity:1;border-right-color:#36e0ff}
 #slots b{color:#36e0ff;margin-right:8px}
 #hitmark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:26px;opacity:0;color:#fff}
+/* tracking mode: ring around the crosshair, lit while you are on the target */
+#track{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;z-index:2;--c:#36e0ff}
+#track svg{display:block;transform:rotate(-90deg)}
+#track circle{fill:none;stroke:#ffffff40;stroke-width:2}
+#track #trackArc{stroke:var(--c);stroke-width:6;opacity:0}
+#track.on circle{stroke:var(--c)}#track.on #trackArc{opacity:1}
+#track b{position:absolute;top:128px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:18px;letter-spacing:1px;color:#c9d3ea;text-shadow:0 0 3px #000,0 1px 6px #000}
+#track.on b{color:var(--c)}
 #board{position:absolute;inset:15% 20%;background:#0b1022f2;border-top:3px solid #36e0ff;padding:22px;overflow:hidden}
 #board h2{margin-bottom:12px;letter-spacing:2px;color:#36e0ff}
 
