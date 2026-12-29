@@ -25,9 +25,9 @@ VR.game = (() => {
     const r = canvas.requestPointerLock();
     if (r && r.catch) r.catch(() => {});
   }
-  function release() { P.down = {}; mouse = aim = trigger = false; }
+  function release() { P.down = {}; mouse = aim = trigger = false; $('board').hidden = true; }
   function play(id) {
-    VR.audio.init(); P.reset(); W.preload(); W.equip(VR.cfg.gun); W.prev = 'sidearm'; P.sprint = P.crouch = false; release();
+    VR.audio.init(); P.reset(); W.preload(); W.equip(VR.cfg.gun); W.prev = 'sidearm'; VR.recoil.reset(); P.sprint = P.crouch = false; release();
     M.start(id); G.playing = true; G.paused = false; VR.ui.menu(false); lock();
   }
   function pause() { if (!G.playing || G.paused) return; G.paused = true; release(); VR.ui.menu(true); VR.ui.show('play'); }
@@ -111,6 +111,7 @@ VR.game = (() => {
     M.stats.fireTime += dt;
     if (cast(0).target) { M.stats.onTime += dt; M.stats.score += dt * 100; }
   }
+  const label = a => VR.cfg.keys[a].replace(/Digit|Key/, '');
   function hud() {
     const st = M.stats, r = M.avg(st.reacts), tracking = M.active === 'tracking';
     $('hScore').textContent = Math.round(st.score);
@@ -122,9 +123,9 @@ VR.game = (() => {
     $('hAmmo').textContent = W.def.melee ? '' : W.reloadT > 0 ? 'RELOADING' : W.ammo + ' / ' + W.def.mag;
     $('hitmark').style.opacity = markT > 0 ? 1 : 0;
     const loadout = W.slot + VR.cfg.gun + VR.cfg.keys.primary + VR.cfg.keys.sidearm + VR.cfg.keys.knife;
-    if (loadout !== G.loadout) { G.loadout = loadout; $('slots').innerHTML = W.SLOTS.map(s => `<div class="${s === W.slot ? 'on' : ''}"><b>${VR.cfg.keys[s].replace(/Digit|Key/, '')}</b>${W.LIST[W.idIn(s)].name}</div>`).join(''); }
+    if (loadout !== G.loadout) { G.loadout = loadout; $('slots').innerHTML = W.SLOTS.map(s => `<div class="${s === W.slot ? 'on' : ''}"><b>${label(s)}</b>${W.LIST[W.idIn(s)].name}</div>`).join(''); }
     const pad = !M.active && VR.arena.pads.find(p => Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < 1.6);
-    $('hint').textContent = !document.pointerLockElement ? 'Click to capture the mouse' : pad ? `Press ${VR.cfg.keys.use.replace('Key','')} to start ${M.LIST[pad.id].name}` : 'Esc pause · Tab scoreboard';
+    $('hint').textContent = !document.pointerLockElement ? 'Click to capture the mouse' : pad ? `Press ${label('use')} to start ${M.LIST[pad.id].name}` : `Esc pause · ${label('score')} scoreboard`;
     G.pad = pad;
     const px = spreadNow() * innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360);
     VR.crosshair.draw($('xhair'), Math.min(60, px));
@@ -139,7 +140,7 @@ VR.game = (() => {
       t += dt; VR.arena.update(t);
       if (G.playing) {
         P.update(dt); footsteps(dt);
-        if (mouse && (W.def.auto || trigger)) shoot();
+        if (trigger || (mouse && W.def.auto)) shoot();
         trigger = false; bloom = Math.max(0, bloom - dt * 7); markT -= dt;
         VR.recoil.update(dt, W.id, W.def.rate); wheelT -= dt;
         M.update(dt); if (M.active === 'tracking') trackScore(dt);
@@ -167,7 +168,7 @@ VR.game = (() => {
   const action = code => code === 'KeyC' && !Object.values(VR.cfg.keys).includes('KeyC') ? 'crouch' : Object.keys(VR.cfg.keys).find(a => VR.cfg.keys[a] === code);
   addEventListener('keydown', e => {
     if (!G.playing) return;
-    if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) { if (G.paused) resume(); else { document.exitPointerLock(); pause(); } } return; }
+    if (e.code === 'Escape' || (e.code === 'KeyP' && !action('KeyP'))) { if (!e.repeat) { if (G.paused) resume(); else { document.exitPointerLock(); pause(); } } return; }
     if (G.paused) return;
     e.preventDefault();
     const a = action(e.code); if (!a) return;
@@ -193,9 +194,11 @@ VR.game = (() => {
     if (e.button === 2) { if (W.def.melee) W.attack(true); else aim = true; }
   });
   addEventListener('wheel', e => {
-    if (!G.playing || G.paused || !document.pointerLockElement || wheelT > 0 || !e.deltaY) return;
+    if (!G.playing || G.paused || !document.pointerLockElement) return;
+    e.preventDefault();   // Ctrl is crouch, and Ctrl + wheel would zoom the page
+    if (wheelT > 0 || !e.deltaY) return;
     wheelT = .15; W.cycle(Math.sign(e.deltaY));
-  }, { passive:true });
+  }, { passive:false });
   addEventListener('mouseup', e => { if (e.button === 0) mouse = false; if (e.button === 2) aim = false; });
   addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) pause(); });

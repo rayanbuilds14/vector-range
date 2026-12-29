@@ -24,9 +24,10 @@ VR.modes = (() => {
   }
   function update(dt) {
     VR.targets.update(dt, () => { S.stats.escaped++; });
+    S.stats.time += dt;
     const m = LIST[S.active];
     if (!m) { if (VR.targets.list.length < 6) { wait -= dt; if (wait <= 0) { VR.targets.spawn(Object.assign({}, base, { size:1, color:0x36e0ff, move:'strafe' })); wait = 1; } } return; }
-    S.stats.time += dt; S.left -= dt;
+    S.left -= dt;
     if (S.left <= 0) return finish();
     const want = m.count === 1 ? 1 : Math.max(1, Math.round(m.count * VR.cfg.tCount / 3));
     if (m.delay) {

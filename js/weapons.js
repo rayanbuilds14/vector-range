@@ -9,6 +9,7 @@ VR.weapons = (() => {
     heavy: { name:'Atlas', type:'Heavy', mag:100, rate:.085, reload:4.2, auto:true, pellets:1, spread:.022, kick:.008, tone:170, boom:.11, ads:1.2, len:.7, color:0xffcc4d },
     knife: { name:'Edge', type:'Knife', slot:'knife', run:1.15, melee:true, mag:1, rate:.42, heavy:.95, reach:2.4, reload:0, auto:true, pellets:1, spread:0, kick:0, tone:200, boom:.1, ads:1, len:.3, color:0x36e0ff }
   };
+  if (!Object.keys(LIST).includes(VR.cfg.gun)) VR.cfg.gun = 'rifle';   // unknown gun in the saved settings
   const w = { LIST, def:LIST.rifle, ammo:30, cool:0, reloadT:0, recoil:0, ads:0, model:null, group:new THREE.Group(), id:'rifle', slot:'primary', prev:'sidearm', swing:null, strike:null };
   const SLOTS = ['primary','sidearm','knife'], idIn = slot => slot === 'primary' ? VR.cfg.gun : slot === 'sidearm' ? 'pistol' : 'knife';
   const built = {};
@@ -42,7 +43,7 @@ VR.weapons = (() => {
   const swap = () => select(w.prev);
   function equip(id) {
     if (!LIST[id]) id = 'rifle';
-    w.id = id; w.slot = LIST[id].slot || 'primary'; w.swing = w.strike = null; VR.recoil.reset();
+    w.id = id; w.slot = LIST[id].slot || 'primary'; w.swing = w.strike = null; VR.recoil.release();
     if (w.prev === w.slot) w.prev = w.slot === 'primary' ? 'sidearm' : 'primary';
     w.def = LIST[id]; w.ammo = w.def.mag; w.cool = 0; w.reloadT = 0; w.recoil = 0;
     if (w.model) w.group.remove(w.model);
@@ -60,7 +61,8 @@ VR.weapons = (() => {
     if (w.ammo <= 0) { VR.audio.fx('empty'); reload(); return false; }
     // Keep the magazine topped up for uninterrupted practice.
     w.ammo = w.def.mag;
-    w.cool = w.def.rate; w.recoil = 1; VR.audio.shot(w.id); return true;
+    w.cool += w.def.rate; w.recoil = 1;   // cool is just below 0 here; keeping that part makes the rate exact
+    VR.audio.shot(w.id); return true;
   }
   // knife: quick alternating slashes, or a slower stab
   let flip = false;
@@ -91,7 +93,7 @@ VR.weapons = (() => {
   const ease = x => x * x * (3 - 2 * x), clamp = x => Math.max(0, Math.min(1, x));
   let swayX = 0, swayY = 0, lastYaw = 0, lastPitch = 0;
   function update(dt, aiming, moving, t) {
-    w.cool -= dt; w.recoil = Math.max(0, w.recoil - dt * 8); w.draw = Math.max(0, w.draw - dt * 3);
+    w.cool = Math.max(-dt, w.cool - dt); w.recoil = Math.max(0, w.recoil - dt * 8); w.draw = Math.max(0, w.draw - dt * 3);
     if (w.reloadT > 0 && (w.reloadT -= dt) <= 0) w.ammo = w.def.mag;
     w.ads += ((aiming && w.reloadT <= 0 && !w.def.melee ? 1 : 0) - w.ads) * Math.min(1, dt * 14);
     const d = w.parts, a = w.ads, hip = 1 - a, kick = w.recoil * w.recoil;
