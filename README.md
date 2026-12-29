@@ -10,7 +10,7 @@ Optional local server: `node tools/serve.js`, then open http://localhost:8000
 
 ## Controls
 WASD move, Shift sprint, Ctrl or C crouch, Space jump, mouse aim, left click fire,
-right click aim down sights, 1 main weapon, 2 sidearm, 3 knife, Q last weapon, mouse wheel to cycle,
+right click aim down sights (click again to stop; Settings > Controls can change this to hold), 1 main weapon, 2 sidearm, 3 knife, Q last weapon, mouse wheel to cycle,
 knife: left click slash, right click stab. R reload, E start a mode on a pad, Tab scoreboard, Esc pause.
 
 Use **C** to crouch: in a browser, Ctrl+W closes the tab.
@@ -54,6 +54,8 @@ Use **C** to crouch: in a browser, Ctrl+W closes the tab.
 - [ ] Menus work with Tab, Enter and Esc, and fit a small window
 - [ ] Walk, sprint, crouch (toggle and hold), jump, climb the stairs, ride a platform
 - [ ] Each of the 6 guns fires, reloads, aims down sights and sounds right
+- [ ] Aim toggles or holds as set in Controls, and switching weapon stops aiming
+- [ ] Tracking shows a lit ring and streak timer on target, and OFF TARGET when you slip
 - [ ] Each of the 5 modes starts, scores, ends with a results screen and appears in Statistics
 - [ ] Target size, speed, quantity, frequency and movement options take effect
 - [ ] Crosshair changes show in the preview and in game; presets save

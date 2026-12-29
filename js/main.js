@@ -15,7 +15,7 @@ VR.game = (() => {
   VR.arena.build(scene, renderer); VR.targets.init(scene);
   const G = { playing:false, paused:false };
   const ray = new THREE.Raycaster(), tracers = [];
-  let mouse = false, aim = false, trigger = false, last = performance.now(), t = 0, markT = 0, bloom = 0, wheelT = 0, stride = 0, fall = 0;
+  let mouse = false, aim = false, aimSlot = '', slip = 0, trigger = false, last = performance.now(), t = 0, markT = 0, bloom = 0, wheelT = 0, stride = 0, fall = 0;
 
   function applySettings() {
     VR.arena.graphics(renderer);
@@ -107,9 +107,13 @@ VR.game = (() => {
   }
   // tracking accuracy = share of firing time with the crosshair on the target
   function trackScore(dt) {
-    if (!mouse || W.reloadT > 0 || W.def.melee) return;
-    M.stats.fireTime += dt;
-    if (cast(0).target) { M.stats.onTime += dt; M.stats.score += dt * 100; }
+    const st = M.stats, firing = mouse && W.reloadT <= 0 && !W.def.melee, t = firing ? cast(0).target : null;
+    if (firing) st.fireTime += dt;
+    if (t) { st.onTime += dt; st.score += dt * 100; }
+    // the streak survives a slip of a moment
+    slip = t ? 0 : slip + dt; st.streak = t ? (st.streak || 0) + dt : slip > .15 ? 0 : st.streak || 0;
+    st.longest = Math.max(st.longest || 0, st.streak);
+    for (const x of VR.targets.list) VR.orb.lock(x.mesh, x === t, st.streak);
   }
   function hud() {
     const st = M.stats, r = M.avg(st.reacts), tracking = M.active === 'tracking';
@@ -117,9 +121,16 @@ VR.game = (() => {
     $('hTime').textContent = M.active ? Math.ceil(M.left) : '∞';
     $('hAcc').textContent = Math.round(M.accuracy(st)) + '%';
     $('hReact').textContent = r && !tracking ? r + 'ms' : '-';
+    $('track').hidden = !tracking;
+    if (tracking) {
+      const s = st.streak || 0;                                                       // one lap of the ring every 2 seconds, then the next colour
+      $('track').className = s ? 'on' : ''; $('track').style.setProperty('--c', ['#36e0ff', '#ffcc4d', '#ff6db5'][Math.min(2, Math.floor(s / 2))]);
+      $('trackArc').style.strokeDasharray = `${s % 2 * 50} 100`;
+      $('trackText').textContent = s ? `ON TARGET ${s.toFixed(1)} s` : mouse ? 'OFF TARGET' : 'HOLD FIRE BUTTON';
+    }
     $('mode').textContent = M.active ? M.LIST[M.active].name.toUpperCase() : 'FREE RANGE';
     $('wName').textContent = W.def.name;
-    $('hAmmo').textContent = W.def.melee ? '' : W.reloadT > 0 ? 'RELOADING' : W.ammo + ' / ' + W.def.mag;
+    $('hAmmo').textContent = W.def.melee ? '' : '∞ / ∞';   // ammo never runs out
     $('hitmark').style.opacity = markT > 0 ? 1 : 0;
     const loadout = W.slot + VR.cfg.gun + VR.cfg.keys.primary + VR.cfg.keys.sidearm + VR.cfg.keys.knife;
     if (loadout !== G.loadout) { G.loadout = loadout; $('slots').innerHTML = W.SLOTS.map(s => `<div class="${s === W.slot ? 'on' : ''}"><b>${VR.cfg.keys[s].replace(/Digit|Key/, '')}</b>${W.LIST[W.idIn(s)].name}</div>`).join(''); }
@@ -139,6 +150,7 @@ VR.game = (() => {
       t += dt; VR.arena.update(t);
       if (G.playing) {
         P.update(dt); footsteps(dt);
+        if (W.slot !== aimSlot) { aimSlot = W.slot; if (VR.cfg.aimMode === 'toggle') aim = false; }   // a new weapon starts unscoped
         if (mouse && (W.def.auto || trigger)) shoot();
         trigger = false; bloom = Math.max(0, bloom - dt * 7); markT -= dt;
         VR.recoil.update(dt, W.id, W.def.rate); wheelT -= dt;
@@ -190,13 +202,13 @@ VR.game = (() => {
     if (!G.playing || G.paused) return;
     if (!document.pointerLockElement) return lock();
     if (e.button === 0) { mouse = true; trigger = true; }
-    if (e.button === 2) { if (W.def.melee) W.attack(true); else aim = true; }
+    if (e.button === 2) { if (W.def.melee) W.attack(true); else aim = VR.cfg.aimMode === 'toggle' ? !aim : true; }
   });
   addEventListener('wheel', e => {
     if (!G.playing || G.paused || !document.pointerLockElement || wheelT > 0 || !e.deltaY) return;
     wheelT = .15; W.cycle(Math.sign(e.deltaY));
   }, { passive:true });
-  addEventListener('mouseup', e => { if (e.button === 0) mouse = false; if (e.button === 2) aim = false; });
+  addEventListener('mouseup', e => { if (e.button === 0) mouse = false; if (e.button === 2 && VR.cfg.aimMode !== 'toggle') aim = false; });
   addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) pause(); });
   addEventListener('blur', () => pause());

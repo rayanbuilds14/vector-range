@@ -143,7 +143,7 @@ VR.ui = (() => {
       el('div', 'SESSION COMPLETE', box, 'label'); el('h2', m.name, box, 'title');
       const s = el('div', `<b>${score.toLocaleString('en-US')}</b>`, box, 'score');
       if (!saved) el('span', 'Too short to save', s); else if (score > 0 && (before == null || score > before)) { el('span', 'NEW BEST', s, 'new'); if (before != null) el('span', `Previous best ${points(before)}`, s); } else el('span', `Best score ${points(Math.max(before || 0, score))}`, s);
-      const t = el('div', '', box, 'tiles'); tile(Math.round(VR.modes.accuracy(st)) + '%', id === 'tracking' ? 'Time on target' : 'Accuracy', t);
+      const t = el('div', '', box, 'tiles'); tile(Math.round(VR.modes.accuracy(st)) + '%', id === 'tracking' ? 'Time on target' : 'Accuracy', t); if (id === 'tracking') tile((st.longest || 0).toFixed(1) + ' s', 'Longest streak', t);
       if (id !== 'tracking') { const r = VR.modes.avg(st.reacts); tile(st.kills, 'Targets hit', t); tile(Math.max(0, st.shots - st.hits), 'Missed shots', t); tile(st.escaped, 'Escaped', t); tile(r ? r + ' ms' : '-', 'Avg reaction', t); }
       tile(Math.round(st.time) + ' s', 'Time', t);
       const b = el('div', '', box, 'btns'); btn('PLAY AGAIN', () => play(id), b, 'b main wide'); btn('CHANGE MODE', () => show('modes'), b, 'b wide'); btn('HOME', () => show('home'), b, 'b wide');
@@ -169,7 +169,7 @@ VR.ui = (() => {
   const TABS = {
     controls(box) {
       const c = VR.cfg, two = el('div', '', box, 'two'), left = panel('MOUSE AND MOVEMENT', two), right = panel('KEY BINDINGS', two);
-      row(left, 'Mouse sensitivity', c, 'sens', 'range', .1, 4, .05); row(left, 'Sprint', c, 'sprintMode', 'select', ['hold','toggle']); row(left, 'Crouch', c, 'crouchMode', 'select', ['hold','toggle']);
+      row(left, 'Mouse sensitivity', c, 'sens', 'range', .1, 4, .05); row(left, 'Sprint', c, 'sprintMode', 'select', ['hold','toggle']); row(left, 'Crouch', c, 'crouchMode', 'select', ['hold','toggle']); row(left, 'Aim / scope (right click)', c, 'aimMode', 'select', ['toggle','hold']);
       el('p', 'C also crouches. Fire and aim are the left and right mouse buttons. Esc pauses.', left, 'note');
       el('p', 'To change a key, click it and press the new one. Esc cancels. If the key is already used, the two swap.', left, 'note');
       for (const a in c.keys) {

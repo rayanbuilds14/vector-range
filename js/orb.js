@@ -145,6 +145,12 @@ VR.orb = (() => {
     parts.cross.rotation.z = way * (age * .25 + snap * .55);
     parts.spikes.rotation.z = turn + way * age * .2;
   }
+  // bright cage around a target that is being tracked
+  const cage = new THREE.MeshBasicMaterial({ color:lin(0xffffff), toneMapped:false, fog:false });
+  function lock(root, on, streak = 0) {
+    const u = root.userData; if (!u.cage) { if (!on) return; u.cage = new THREE.Mesh(wire, cage); u.cage.scale.setScalar(1.12); root.add(u.cage); }
+    u.cage.visible = on; if (on) u.cage.rotation.set(streak * 1.3, streak * 2.1, 0);
+  }
   const tick = dt => { time.value = (time.value + dt) % 600; };
-  return { create, animate, tick, wire, chip, CHIPS, pink };
+  return { create, animate, lock, tick, wire, chip, CHIPS, pink };
 })();

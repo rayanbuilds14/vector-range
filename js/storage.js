@@ -1,6 +1,6 @@
 window.VR = {};
 VR.defaults = {
-  sens:1, fov:90, sprintMode:'hold', crouchMode:'hold',
+  sens:1, fov:90, sprintMode:'hold', crouchMode:'hold', aimMode:'toggle',
   master:.7, music:.3, weapon:.8, effects:.8,
   brightness:1, quality:'high', shadows:'high', scale:1, effectsOn:true,
   duration:60, tSize:1, tSpeed:1, tCount:3, tRate:1, tMove:'default',
