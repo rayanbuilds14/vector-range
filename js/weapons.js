@@ -4,7 +4,7 @@ VR.weapons = (() => {
     pistol:{ name:'Pip-9', type:'Sidearm', slot:'sidearm', run:1.05, mag:12, rate:.18, reload:1.1, auto:false, pellets:1, spread:.004, kick:.012, tone:380, boom:.12, ads:1.25, len:.3, color:0x36e0ff },
     smg:   { name:'Hornet', type:'SMG', mag:32, rate:.067, reload:1.6, auto:true, pellets:1, spread:.016, kick:.007, tone:300, boom:.08, ads:1.25, len:.45, color:0x2fd39a },
     rifle: { name:'Arc-4', type:'Assault rifle', mag:30, rate:.1, reload:2, auto:true, pellets:1, spread:.006, kick:.011, tone:220, boom:.12, ads:1.5, len:.65, color:0xff7a3d },
-    shotgun:{ name:'Breaker', type:'Shotgun', mag:6, rate:.85, reload:2.4, auto:false, pellets:9, spread:.06, kick:.06, tone:120, boom:.3, ads:1.15, len:.55, color:0xff3d9a },
+    shotgun:{ name:'Breaker', type:'Shotgun', mag:6, rate:.4, reload:2.4, auto:false, pellets:9, spread:.06, kick:.06, tone:120, boom:.3, ads:1.15, len:.55, color:0xff3d9a },
     sniper:{ name:'Longsight', type:'Precision rifle', mag:5, rate:1.2, reload:2.8, auto:false, pellets:1, spread:.03, kick:.07, tone:150, boom:.35, ads:3.5, len:.9, color:0x9b7bff },
     heavy: { name:'Atlas', type:'Heavy', mag:100, rate:.085, reload:4.2, auto:true, pellets:1, spread:.022, kick:.008, tone:170, boom:.11, ads:1.2, len:.7, color:0xffcc4d },
     knife: { name:'Edge', type:'Knife', slot:'knife', run:1.15, melee:true, mag:1, rate:.42, heavy:.95, reach:2.4, reload:0, auto:true, pellets:1, spread:0, kick:0, tone:200, boom:.1, ads:1, len:.3, color:0x36e0ff }
